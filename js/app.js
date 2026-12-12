@@ -1,4 +1,5 @@
-import { applyDefaults, caseFields, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, toSpec } from "./model.js";
+import { applyDefaults, caseFields, fieldActive, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toSpec } from "./model.js";
+import * as tax from "./taxonomy.js";
 import { checkField, fmtVoxel, gridIssues } from "./validate.js";
 import { harvestFile, readMrcHeader } from "./harvest.js";
 import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
@@ -23,6 +24,11 @@ const h = (tag, attrs = {}, ...kids) => {
 };
 
 let data, state;
+const CONTROLLERS = new Set();   // items named in show_if / required_if
+const ui = { tab: {} };          // active tab per section (not saved)
+const inFlight = new Set();      // taxid items being checked against NCBI right now
+const SETTINGS_KEY = "emdb-predep:settings";
+const settings = (() => { try { return { lookups: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { lookups: true }; } })();
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const save = () => { state.updated = Date.now(); store(KEY.current, state); };
@@ -35,6 +41,14 @@ async function boot() {
   state = load(KEY.current, null);
   if (!state || !data.sections.cases[state.case]) state = newState(data, "spa_model");
   else applyDefaults(state, data);   // also migrates drafts saved before case/field defaults were split
+  state.taxa ??= {};
+  for (const sec of data.sections.sections) {
+    for (const t of sec.tabs || []) Object.keys(t.show_if || {}).forEach((k) => CONTROLLERS.add(k));
+    for (const f of sec.fields) Object.keys(f.required_if || {}).forEach((k) => CONTROLLERS.add(k));
+  }
+  const lk = $("#lookups");
+  lk.checked = settings.lookups;
+  lk.addEventListener("change", () => { settings.lookups = lk.checked; localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); render(); });
   $("#dict-version").textContent = `PDBx/mmCIF dictionary ${data.dictVersion}`;
   const sel = $("#case-select");
   for (const [id, c] of Object.entries(data.sections.cases)) sel.append(h("option", { value: id }, c.label));
@@ -60,7 +74,9 @@ function render() {
   container.replaceChildren();
   for (const sec of data.sections.sections.filter((s) => caseDef.sections.includes(s.id))) {
     const secFields = fields.filter((f) => f.section === sec.id);
-    const body = sec.id === "software" ? renderSoftware(secFields[0]) : h("div", { class: "grid" }, secFields.map(renderField));
+    const body = sec.id === "software" ? renderSoftware(secFields[0])
+      : h("div", {}, h("div", { class: "grid" }, secFields.filter((f) => !f.tab).map(renderField)),
+          sec.tabs?.length ? renderTabs(sec, secFields) : null);
     container.append(h("section", { class: "section", id: `sec-${sec.id}` },
       h("h2", {}, sec.label, h("span", { class: "badge", id: `badge-${sec.id}` })),
       sec.help ? h("p", { class: "help" }, sec.help) : null,
@@ -68,6 +84,7 @@ function render() {
       body));
   }
   refresh();
+  verifyPendingTaxa();
 }
 
 function refresh() {
@@ -79,7 +96,7 @@ function refresh() {
     let req = 0, done = 0, errs = 0, unconf = 0;
     for (const f of fields.filter((x) => x.section === sec.id)) {
       const r = checkField(f, f.type === "software" ? null : state.values[f.item], state, data);
-      if (isRequired(f, state.case)) { req++; if (r.level !== "missing" && r.level !== "unconfirmed") done++; }
+      if (fieldActive(f, state, data) && isRequired(f, state.case, state.values)) { req++; if (r.level !== "missing" && r.level !== "unconfirmed") done++; }
       if (r.level === "error") errs++;
       if (r.level === "unconfirmed") unconf++;
       updateFieldMsg(f, r);
@@ -100,6 +117,9 @@ function updateFieldMsg(f, r) {
   wrap.classList.toggle("missing", r.level === "missing");
   wrap.classList.toggle("has-error", r.level === "error");
   wrap.classList.toggle("unconfirmed", r.level === "unconfirmed");
+  const req = $("label .req", wrap);
+  if (req) req.textContent = fieldActive(f, state, data) && isRequired(f, state.case, state.values) ? "*" : "";
+  if (f.type === "taxon") showTaxonInfo(f);
   const msg = $(".msg", wrap);
   msg.className = `msg ${["missing", "unconfirmed"].includes(r.level) ? "warning" : r.level || ""}`;
   msg.textContent = r.level === "missing" ? "" : r.msg || "";
@@ -126,7 +146,9 @@ function unconfirmedFields() {
 function setValue(item, value, source = "manual") {
   if (isEmpty(value)) { delete state.values[item]; delete state.provenance[item]; }
   else { state.values[item] = value; state.provenance[item] = { source }; }
-  save(); refresh();
+  save();
+  // values other parts of the form depend on (e.g. the sample source switches the expression tab)
+  if (CONTROLLERS.has(item)) render(); else refresh();
 }
 
 function renderField(f) {
@@ -146,6 +168,12 @@ function renderField(f) {
       break;
     case "map": case "maps": case "file":
       return renderFileField(f);
+    case "taxon":
+      return renderTaxonField(f);
+    case "taxid":
+      input = h("input", { value: value ?? "", inputmode: "numeric", placeholder: "e.g. 9606",
+        onchange: (e) => { const v = e.target.value.trim(); setValue(f.item, v ? Number(v) : null); if (v) verifyTaxid(f.item, f.name_item); } });
+      break;
     case "readonly": {
       const hd = state.headers["files.primary_map"]?.[0];
       input = h("input", { value: hd?.voxel ? fmtVoxel(hd.voxel) : "", readonly: true, placeholder: "pick the primary map under Files" });
@@ -163,7 +191,7 @@ function renderField(f) {
       }
   }
   return h("div", { class: "field", "data-item": f.item },
-    h("label", {}, f.label, isRequired(f, state.case) ? h("span", { class: "req", title: "usually required" }, "*") : null, h("code", { title: "mmCIF item / spec key" }, f.item)),
+    h("label", {}, f.label, h("span", { class: "req", title: "usually required" }, isRequired(f, state.case, state.values) ? "*" : ""), h("code", { title: "mmCIF item / spec key" }, f.item)),
     h("div", { class: "row" }, input, units ? h("span", { class: "unit" }, units) : null),
     h("div", { class: "msg" }), h("div", { class: "src" }));
 }
@@ -192,10 +220,133 @@ function renderFileField(f) {
       if (f.item === "files.primary_map") render(); else { names.splice(0, names.length, ...vals); headers.splice(0, headers.length, ...(state.headers[f.item] || [])); showFacts(); }
     } });
   return h("div", { class: "field", "data-item": f.item },
-    h("label", {}, f.label, isRequired(f, state.case) ? h("span", { class: "req" }, "*") : null),
+    h("label", {}, f.label, isRequired(f, state.case, state.values) ? h("span", { class: "req" }, "*") : null),
     input,
     names.length ? h("div", { class: "row" }, h("button", { class: "link small", type: "button", onclick: () => { delete state.headers[f.item]; setValue(f.item, null); render(); } }, "clear")) : null,
     facts, h("div", { class: "msg" }), h("div", { class: "src" }));
+}
+
+// ---- tabs and NCBI taxonomy ---------------------------------------------------------------
+const showIfText = (t) => Object.entries(t.show_if || {}).map(([item, vals]) =>
+  `${item.split(".").pop().replace(/_/g, " ")} is ${vals.join(" or ")}`).join(" and ");
+
+function renderTabs(sec, secFields) {
+  const tabs = sec.tabs;
+  const active = (t) => tabActive(t, state.values);
+  let cur = tabs.find((t) => t.id === ui.tab[sec.id]) || tabs.find(active) || tabs[0];
+  const bar = h("div", { class: "tabbar", role: "tablist" }, tabs.map((t) => h("button", {
+    type: "button", role: "tab", class: `tab ${t === cur ? "on" : ""} ${active(t) ? "" : "na"}`, "aria-selected": t === cur ? "true" : "false",
+    title: active(t) ? null : `Applies when ${showIfText(t)}`,
+    onclick: () => { ui.tab[sec.id] = t.id; render(); document.getElementById(`sec-${sec.id}`)?.scrollIntoView({ block: "nearest" }); },
+  }, t.label, active(t) ? null : h("span", { class: "unit" }, " (n/a)"))));
+  const fields = secFields.filter((f) => f.tab === cur.id);
+  const panel = active(cur)
+    ? h("div", { class: "tabpanel" },
+        cur.help ? h("p", { class: "help" }, cur.help) : null,
+        cur.quick_picks ? h("div", { class: "quickpicks" }, h("span", { class: "unit" }, "Common systems: "),
+          cur.quick_picks.map((q) => h("button", { type: "button", class: "small", disabled: settings.lookups ? null : true,
+            title: settings.lookups ? `Looks up "${q.organism}" in NCBI Taxonomy` : "Turn on NCBI lookups to use",
+            onclick: () => applyQuickPick(fields, q) }, q.label))) : null,
+        h("div", { class: "grid" }, fields.map(renderField)))
+    : h("div", { class: "tabpanel help" }, `Applies when ${showIfText(cur)}. Set it in the fields above.`);
+  return h("div", { class: "tabs" }, bar, panel);
+}
+
+function renderTaxonField(f) {
+  const value = state.values[f.item] ?? "";
+  const list = h("div", { class: "suggest", role: "listbox", hidden: true });
+  let timer = null, seq = 0;
+  const input = h("input", {
+    value, autocomplete: "off", placeholder: settings.lookups ? "type 3+ letters to search NCBI Taxonomy" : "scientific name",
+    oninput: (e) => {
+      if (!settings.lookups) return;
+      clearTimeout(timer);
+      const q = e.target.value, my = ++seq;
+      timer = setTimeout(async () => {
+        try {
+          const hits = await tax.suggest(q);
+          if (my !== seq) return;
+          list.replaceChildren(...hits.map((s) => h("div", { class: "opt", role: "option",
+            onmousedown: (ev) => { ev.preventDefault(); list.hidden = true; pickTaxon(f, s); } },
+            h("b", {}, s.name), ` ${s.rank || ""}`, s.common ? ` · ${s.common}` : "", h("span", { class: "unit" }, ` · ${s.taxid}`))));
+          list.hidden = !hits.length;
+        } catch (err) { list.replaceChildren(h("div", { class: "msg error" }, `NCBI lookup failed: ${err.message}`)); list.hidden = false; }
+      }, 300);
+    },
+    onblur: () => setTimeout(() => { list.hidden = true; }, 150),
+    onchange: async (e) => {
+      const name = e.target.value.trim();
+      setValue(f.item, name);
+      // typed without picking: link the id if NCBI knows the exact name
+      if (name && settings.lookups && isEmpty(state.values[f.taxid_item])) {
+        try { const hit = await tax.byName(name); if (hit) pickTaxon(f, hit, "manual"); } catch { /* offline: leave as typed */ }
+      }
+    },
+  });
+  return h("div", { class: "field taxon", "data-item": f.item },
+    h("label", {}, f.label, h("span", { class: "req", title: "usually required" }, ""), h("code", { title: "mmCIF item / spec key" }, f.item)),
+    h("div", { class: "suggest-wrap" }, input, list),
+    h("div", { class: "taxinfo" }), h("div", { class: "msg" }), h("div", { class: "src" }));
+}
+
+async function pickTaxon(f, s, nameSource = "NCBI Taxonomy") {
+  state.values[f.item] = s.name; state.provenance[f.item] = { source: nameSource === "manual" ? "manual" : "NCBI Taxonomy" };
+  state.values[f.taxid_item] = s.taxid; state.provenance[f.taxid_item] = { source: "NCBI Taxonomy" };
+  save(); render();
+  await verifyTaxid(f.taxid_item, f.item);
+}
+
+async function verifyTaxid(idItem, nameItem) {
+  const id = state.values[idItem];
+  if (!settings.lookups || isEmpty(id)) return;
+  state.taxa[idItem] = { taxid: Number(id), pending: true };
+  inFlight.add(idItem);
+  refresh();
+  try {
+    const rec = await tax.details(id);
+    inFlight.delete(idItem);
+    if (Number(state.values[idItem]) !== rec.taxid) return;   // changed meanwhile; a newer check runs
+    state.taxa[idItem] = rec;
+    if (rec.name && isEmpty(state.values[nameItem])) { state.values[nameItem] = rec.name; state.provenance[nameItem] = { source: "NCBI Taxonomy" }; render(); }
+    save(); refresh();
+  } catch (err) { inFlight.delete(idItem); delete state.taxa[idItem]; refresh(); log(`NCBI lookup for taxon ${id} failed: ${err.message}`); }
+}
+
+/** Check organism/taxid pairs that came from imports, profiles or old entries. */
+function verifyPendingTaxa() {
+  if (!settings.lookups) return;
+  for (const f of caseFields(data, state.case)) {
+    if (f.type !== "taxon" || !fieldActive(f, state, data)) continue;
+    const id = state.values[f.taxid_item];
+    const rec = state.taxa[f.taxid_item];
+    if (!isEmpty(id) && (rec?.taxid !== Number(id) || (rec.pending && !inFlight.has(f.taxid_item)))) verifyTaxid(f.taxid_item, f.item);
+  }
+}
+
+function showTaxonInfo(f) {
+  const box = document.querySelector(`[data-item="${CSS.escape(f.item)}"] .taxinfo`);
+  if (!box) return;
+  const id = state.values[f.taxid_item], rec = state.taxa[f.taxid_item];
+  if (isEmpty(id) || !rec || rec.pending || rec.taxid !== Number(id) || rec.status === "unknown") { box.replaceChildren(); return; }
+  const fixes = [];
+  if (rec.mergedInto) fixes.push(h("button", { class: "small", type: "button", onclick: () => { setValue(f.taxid_item, rec.mergedInto, "NCBI Taxonomy"); verifyTaxid(f.taxid_item, f.item); } }, `use ${rec.mergedInto}`));
+  if (rec.name && String(state.values[f.item] || "").toLowerCase() !== rec.name.toLowerCase())
+    fixes.push(h("button", { class: "small", type: "button", onclick: () => setValue(f.item, rec.name, "NCBI Taxonomy") }, `use "${rec.name}"`));
+  const L = rec.lineage || [];
+  const lineage = L.length > 4 ? [L[0], "…", ...L.slice(-3)].join(" › ") : L.join(" › ");
+  box.replaceChildren(
+    h("a", { href: tax.ncbiLink(rec.taxid), target: "_blank", rel: "noopener" }, `NCBI ${rec.taxid}`),
+    ` · ${rec.rank || "no rank"}${rec.common ? ` · ${rec.common}` : ""}${lineage ? ` · ${lineage}` : ""} `, ...fixes);
+}
+
+async function applyQuickPick(fields, q) {
+  const taxonField = fields.find((f) => f.type === "taxon");
+  try {
+    const hit = await tax.byName(q.organism);
+    if (!hit) { log(`NCBI Taxonomy has no exact match for "${q.organism}"`); return; }
+    if (q.cell) { const cellItem = fields.find((f) => f.item.endsWith(".cell"))?.item; if (cellItem) { state.values[cellItem] = q.cell; state.provenance[cellItem] = { source: "quick pick" }; } }
+    await pickTaxon(taxonField, hit);
+  } catch (err) { log(`NCBI lookup failed: ${err.message}`); }
 }
 
 function renderSoftware(f) {
@@ -329,7 +480,7 @@ function openReview() {
       }
       let v = state.values[f.item];
       if (f.type === "readonly") { const hd = state.headers["files.primary_map"]?.[0]; v = hd?.voxel ? fmtVoxel(hd.voxel) : null; }
-      if (isEmpty(v) || isUnconfirmedDefault(state, f.item)) continue;
+      if (isEmpty(v) || isUnconfirmedDefault(state, f.item) || !fieldActive(f, state, data)) continue;
       const text = Array.isArray(v) ? v.join(", ") : v;
       const units = UNITS[data.items[f.item]?.units] || "";
       rows.push(h("tr", {}, h("td", {}, f.label), h("td", {}, `${text}${units ? " " + units : ""}`, state.provenance[f.item]?.source && state.provenance[f.item].source !== "manual" ? h("div", { class: "src" }, `from ${state.provenance[f.item].source}`) : null), h("td", {}, copyBtn(text))));

@@ -2,7 +2,9 @@
 
 A static web page for preparing EMDB/OneDep deposition metadata before you open
 the OneDep pages. It runs entirely in your browser. Files you pick or drop are
-read locally, and only for headers and metadata. Nothing is uploaded.
+read locally, and only for headers and metadata. They are never uploaded. The
+one exception to "no network" is the optional NCBI Taxonomy lookup for
+organisms (see below).
 
 ## What it does
 
@@ -18,6 +20,21 @@ read locally, and only for headers and metadata. Nothing is uploaded.
   - `job.star`: symmetry
   - a previous entry's mmCIF: em_* values as weak defaults, plus software
   - map headers: box, voxel size, mode, axis order, half-map/mask grid consistency
+- **Organisms via NCBI Taxonomy.** The Sample section has two tabs:
+  - *Source organism*, and *Expression system*, which applies only to
+    recombinant or multiple-source samples.
+  - Type three or more letters to search NCBI Taxonomy, then pick an
+    organism. That fills the scientific name and taxonomy id, and shows the
+    rank, common name and lineage.
+  - Typed names are linked to an id when NCBI knows the exact name.
+  - Ids are checked against NCBI: unknown ids and merged ids are flagged,
+    and so is an id that belongs to a different organism, with a
+    one-click fix.
+  - Quick picks cover common expression systems (E. coli BL21(DE3), HEK293,
+    Expi293F, Sf9, High Five, Pichia, yeast), resolved live against NCBI.
+  - **This is the only feature that contacts a server.** It sends only the
+    organism text or id you enter, to NCBI (`api.ncbi.nlm.nih.gov`,
+    `eutils.ncbi.nlm.nih.gov`). Turn it off with *NCBI lookups* in the top bar.
 - **Profiles.** Save facility, instrument, lab or person values once and apply
   them to any deposition. Export and import them as JSON to share with colleagues.
 - **Provenance.** Every pre-filled field shows where its value came from.
@@ -90,4 +107,5 @@ js/model.js     state <-> deposition spec
 js/validate.js  field checks (same ranges as the CLI)
 js/harvest.js   STAR / mmCIF / MRC-header readers
 js/export.js    mmCIF writer, profile import/export
+js/taxonomy.js  NCBI Taxonomy suggest / details (cached, rate-limited)
 ```

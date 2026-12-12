@@ -49,7 +49,61 @@
 "type": "positive_int",
 "units": null
 },
+"em_entity_assembly_naturalsource.strain": {
+"enum": [],
+"enum_source": null,
+"type": "text",
+"units": null
+},
+"em_entity_assembly_naturalsource.tissue": {
+"enum": [],
+"enum_source": null,
+"type": "text",
+"units": null
+},
+"em_entity_assembly_naturalsource.cell": {
+"enum": [],
+"enum_source": null,
+"type": "text",
+"units": null
+},
+"em_entity_assembly_naturalsource.organelle": {
+"enum": [],
+"enum_source": null,
+"type": "text",
+"units": null
+},
+"em_entity_assembly_naturalsource.cellular_location": {
+"enum": [],
+"enum_source": null,
+"type": "text",
+"units": null
+},
 "em_entity_assembly_recombinant.organism": {
+"enum": [],
+"enum_source": null,
+"type": "line",
+"units": null
+},
+"em_entity_assembly_recombinant.ncbi_tax_id": {
+"enum": [],
+"enum_source": null,
+"type": "positive_int",
+"units": null
+},
+"em_entity_assembly_recombinant.strain": {
+"enum": [],
+"enum_source": null,
+"type": "line",
+"units": null
+},
+"em_entity_assembly_recombinant.cell": {
+"enum": [],
+"enum_source": null,
+"type": "line",
+"units": null
+},
+"em_entity_assembly_recombinant.plasmid": {
 "enum": [],
 "enum_source": null,
 "type": "line",

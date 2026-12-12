@@ -67,6 +67,21 @@ nav a:hover { background: var(--chip); }
 .facts { font-size: 12px; color: var(--muted); }
 .facts .bad { color: var(--err); }
 
+.tabs { margin-top: 14px; }
+.tabbar { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tab { border: 1px solid var(--line); border-bottom: none; border-radius: 6px 6px 0 0; background: var(--bg); margin-bottom: -1px; }
+.tab.on { background: var(--panel); border-bottom: 1px solid var(--panel); font-weight: 600; }
+.tab.na { color: var(--muted); }
+.tabpanel { border: 1px solid var(--line); border-top: none; border-radius: 0 0 6px 6px; padding: 10px 12px; }
+.quickpicks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.suggest-wrap { position: relative; }
+.suggest { position: absolute; z-index: 4; left: 0; right: 0; top: 100%; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; box-shadow: 0 6px 18px rgb(0 0 0 / .15); max-height: 260px; overflow: auto; }
+.suggest .opt { padding: 5px 8px; cursor: pointer; }
+.suggest .opt:hover { background: var(--chip); }
+.taxinfo { font-size: 12px; color: var(--muted); }
+.taxinfo a { color: var(--accent); }
+.msg.info { color: var(--muted); }
 table.sw { width: 100%; border-collapse: collapse; }
 table.sw td, table.sw th { padding: 4px; text-align: left; font-weight: normal; color: var(--muted); }
 table.sw input, table.sw select { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; background: var(--bg); }

@@ -1,5 +1,5 @@
 // Field validation, mirroring emdb_predep.metadata.spec (same ranges via sections.json).
-import { isEmpty, isRequired, isUnconfirmedDefault } from "./model.js";
+import { fieldActive, isEmpty, isRequired, isUnconfirmedDefault } from "./model.js";
 
 const NUMERIC = new Set(["float", "int", "positive_int", "float-range", "int-range"]);
 
@@ -37,11 +37,13 @@ function closest(value, options, n = 3) {
 
 /** Returns {level: "error"|"warning"|"missing"|null, msg} */
 export function checkField(field, value, state, data) {
-  const required = isRequired(field, state.case);
+  if (!fieldActive(field, state, data)) return { level: null };
+  const required = isRequired(field, state.case, state.values);
   if (field.type === "software") return softwareCheck(state, required);
   if (isEmpty(value)) return required ? { level: "missing", msg: "Usually required" } : { level: null };
   // An assumed default counts as not filled until confirmed (it is left out of exports).
   if (isUnconfirmedDefault(state, field.item)) return { level: "unconfirmed", msg: "Assumed value: confirm or change it, or it is left out of the export" };
+  if (field.type === "taxon" || field.type === "taxid") return taxonCheck(field, value, state);
 
   const item = field.item;
   if (field.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) return { level: "error", msg: "Not an e-mail address" };
@@ -73,6 +75,23 @@ export function checkField(field, value, state, data) {
     const lo = Number(state.values["em_imaging.nominal_defocus_min"]);
     if (Number.isFinite(lo) && Math.abs(lo) > Math.abs(Number(value))) return { level: "warning", msg: "Smaller than defocus min" };
   }
+  return { level: null };
+}
+
+/** Organism name and taxonomy id are checked as a pair against the NCBI record fetched for the id. */
+function taxonCheck(field, value, state) {
+  const idItem = field.type === "taxon" ? field.taxid_item : field.item;
+  const nameItem = field.type === "taxon" ? field.item : field.name_item;
+  const id = state.values[idItem], name = state.values[nameItem];
+  const rec = (state.taxa || {})[idItem];
+  if (field.type === "taxid" && !/^\d+$/.test(String(value))) return { level: "error", msg: "A taxonomy id is a whole number" };
+  if (isEmpty(id)) return { level: "warning", msg: "No taxonomy id: pick the organism from the NCBI suggestions" };
+  if (rec?.pending && rec.taxid === Number(id)) return { level: "info", msg: "Checking NCBI…" };
+  if (!rec || rec.taxid !== Number(id)) return { level: "info", msg: "Not checked against NCBI (lookups off or offline)" };
+  if (rec.status === "unknown") return { level: "error", msg: `NCBI has no taxon ${id}` };
+  if (rec.mergedInto) return { level: "warning", msg: `NCBI merged ${id} into ${rec.mergedInto}; use the current id` };
+  if (!isEmpty(name) && rec.name && rec.name.toLowerCase() !== String(name).toLowerCase())
+    return { level: "warning", msg: `NCBI lists ${id} as "${rec.name}"` };
   return { level: null };
 }
 

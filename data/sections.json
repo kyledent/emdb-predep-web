@@ -278,6 +278,65 @@
    "id": "sample",
    "label": "Sample",
    "help": "Top-level assembly only. Add components and macromolecule details in OneDep.",
+   "tabs": [
+    {
+     "id": "natural",
+     "label": "Source organism",
+     "help": "Where the sample (or its genes) comes from.",
+     "show_if": {
+      "em_entity_assembly.source": [
+       "NATURAL",
+       "RECOMBINANT",
+       "MULTIPLE SOURCES"
+      ]
+     }
+    },
+    {
+     "id": "recombinant",
+     "label": "Expression system",
+     "help": "The organism and cell line used to produce a recombinant sample.",
+     "show_if": {
+      "em_entity_assembly.source": [
+       "RECOMBINANT",
+       "MULTIPLE SOURCES"
+      ]
+     },
+     "quick_picks": [
+      {
+       "label": "E. coli BL21(DE3)",
+       "organism": "Escherichia coli BL21(DE3)"
+      },
+      {
+       "label": "HEK293 (human)",
+       "organism": "Homo sapiens",
+       "cell": "HEK293"
+      },
+      {
+       "label": "Expi293F (human)",
+       "organism": "Homo sapiens",
+       "cell": "Expi293F"
+      },
+      {
+       "label": "Sf9 (insect)",
+       "organism": "Spodoptera frugiperda",
+       "cell": "Sf9"
+      },
+      {
+       "label": "High Five (insect)",
+       "organism": "Trichoplusia ni",
+       "cell": "High Five"
+      },
+      {
+       "label": "Komagataella phaffii (Pichia)",
+       "organism": "Komagataella phaffii"
+      },
+      {
+       "label": "S. cerevisiae",
+       "organism": "Saccharomyces cerevisiae"
+      }
+     ]
+    }
+   ],
    "fields": [
     {
      "item": "em_entity_assembly.name",
@@ -306,15 +365,105 @@
     },
     {
      "item": "em_entity_assembly_naturalsource.organism",
-     "label": "Source organism"
+     "label": "Organism (scientific name)",
+     "type": "taxon",
+     "taxid_item": "em_entity_assembly_naturalsource.ncbi_tax_id",
+     "tab": "natural",
+     "required_if": {
+      "em_entity_assembly.source": [
+       "NATURAL",
+       "RECOMBINANT",
+       "MULTIPLE SOURCES"
+      ]
+     }
     },
     {
      "item": "em_entity_assembly_naturalsource.ncbi_tax_id",
-     "label": "NCBI taxonomy id"
+     "label": "NCBI taxonomy id",
+     "type": "taxid",
+     "name_item": "em_entity_assembly_naturalsource.organism",
+     "tab": "natural",
+     "required_if": {
+      "em_entity_assembly.source": [
+       "NATURAL",
+       "RECOMBINANT",
+       "MULTIPLE SOURCES"
+      ]
+     }
+    },
+    {
+     "item": "em_entity_assembly_naturalsource.strain",
+     "label": "Strain",
+     "tab": "natural"
+    },
+    {
+     "item": "em_entity_assembly_naturalsource.tissue",
+     "label": "Tissue",
+     "tab": "natural"
+    },
+    {
+     "item": "em_entity_assembly_naturalsource.cell",
+     "label": "Cell",
+     "tab": "natural"
+    },
+    {
+     "item": "em_entity_assembly_naturalsource.organelle",
+     "label": "Organelle",
+     "tab": "natural"
+    },
+    {
+     "item": "em_entity_assembly_naturalsource.cellular_location",
+     "label": "Cellular location",
+     "tab": "natural"
     },
     {
      "item": "em_entity_assembly_recombinant.organism",
-     "label": "Expression organism"
+     "label": "Expression organism (scientific name)",
+     "type": "taxon",
+     "taxid_item": "em_entity_assembly_recombinant.ncbi_tax_id",
+     "tab": "recombinant",
+     "required_if": {
+      "em_entity_assembly.source": [
+       "RECOMBINANT"
+      ]
+     }
+    },
+    {
+     "item": "em_entity_assembly_recombinant.ncbi_tax_id",
+     "label": "NCBI taxonomy id",
+     "type": "taxid",
+     "name_item": "em_entity_assembly_recombinant.organism",
+     "tab": "recombinant",
+     "required_if": {
+      "em_entity_assembly.source": [
+       "RECOMBINANT"
+      ]
+     }
+    },
+    {
+     "item": "em_entity_assembly_recombinant.strain",
+     "label": "Strain",
+     "tab": "recombinant"
+    },
+    {
+     "item": "em_entity_assembly_recombinant.cell",
+     "label": "Cell line",
+     "tab": "recombinant",
+     "suggest": [
+      "HEK293",
+      "HEK293F",
+      "HEK293S GnTI-",
+      "Expi293F",
+      "Sf9",
+      "Sf21",
+      "High Five",
+      "CHO"
+     ]
+    },
+    {
+     "item": "em_entity_assembly_recombinant.plasmid",
+     "label": "Plasmid",
+     "tab": "recombinant"
     },
     {
      "item": "em_entity_assembly_molwt.value",

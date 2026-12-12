@@ -10,7 +10,7 @@
   <header class="topbar">
     <div class="brand">
       <strong>EMDB deposition prep</strong>
-      <span class="privacy" title="Everything stays in this browser. Files are read locally for headers and metadata; nothing is uploaded.">runs locally · nothing uploaded</span>
+      <span class="privacy" title="Files are read locally for headers and metadata and are never uploaded. With NCBI lookups on, only the organism names or taxonomy ids you type are sent to NCBI.">runs locally · files never uploaded</span>
     </div>
     <div class="controls">
       <label>Case
@@ -18,6 +18,9 @@
       </label>
       <label>Draft
         <input id="draft-name" placeholder="name this deposition">
+      </label>
+      <label title="Search NCBI Taxonomy for source and expression organisms. Sends only the organism text or taxonomy id you enter.">
+        <input id="lookups" type="checkbox"> NCBI lookups
       </label>
       <button id="btn-drafts" type="button">Drafts</button>
       <button id="btn-profiles" type="button">Profiles</button>

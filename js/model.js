@@ -17,8 +17,29 @@ export function caseFields(data, caseId) {
   return out;
 }
 
-export function isRequired(field, caseId) {
+const matches = (cond, values) => Object.entries(cond).every(([item, allowed]) =>
+  allowed.map((a) => a.toUpperCase()).includes(String(values[item] ?? "").toUpperCase()));
+
+/** required: true | [case ids]; required_if: {item: [values]} (e.g. expression organism when RECOMBINANT). */
+export function isRequired(field, caseId, values = {}) {
+  if (field.required_if) return matches(field.required_if, values);
   return field.required === true || (Array.isArray(field.required) && field.required.includes(caseId));
+}
+
+/** Tabs (sub-panels of a section) can depend on another value; e.g. the expression system tab
+ * only applies to recombinant samples. Fields in an inactive tab are neither checked nor exported. */
+export function tabFor(field, data) {
+  if (!field.tab) return null;
+  for (const sec of data.sections.sections) for (const t of sec.tabs || []) if (t.id === field.tab) return t;
+  return null;
+}
+
+export function tabActive(tab, values) {
+  return !tab?.show_if || matches(tab.show_if, values);
+}
+
+export function fieldActive(field, state, data) {
+  return tabActive(tabFor(field, data), state.values);
 }
 
 export function newState(data, caseId) {
@@ -73,7 +94,7 @@ export function coerce(item, value, data) {
 
 export function toSpec(state, data) {
   const c = data.sections.cases[state.case];
-  const visible = new Set(caseFields(data, state.case).map((f) => f.item));
+  const visible = new Set(caseFields(data, state.case).filter((f) => fieldActive(f, state, data)).map((f) => f.item));
   for (const item of Object.keys(c.defaults || {})) visible.add(item);
   const v = state.values;
   const spec = {
