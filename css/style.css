@@ -107,3 +107,12 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
   .topbar, nav, .dropzone, #sections, .foot, .dlg-head button, .actions, .copy { display: none !important; }
   dialog { position: static; border: none; max-width: none; } .dlg-body { max-height: none; }
 }
+
+/* help */
+.helpdoc { line-height: 1.5; }
+.helpdoc li { margin: 4px 0; }
+.helpdoc pre.cmd { background: var(--bg, #111); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; font-size: 12px; margin: 6px 0; white-space: pre; }
+
+.helpdoc a, .help a { color: #6aa8ff; }
+@media (prefers-color-scheme: light) { .helpdoc a, .help a { color: #1f5fbf; } }
+

@@ -20,6 +20,14 @@ organisms (see below).
   - `job.star`: symmetry
   - a previous entry's mmCIF: em_* values as weak defaults, plus software
   - map headers: box, voxel size, mode, axis order, half-map/mask grid consistency
+- **Help** (top bar, and "How to use these files" in Review & export): what
+  `deposition.json` and the metadata mmCIF are, and how to get them into OneDep:
+  - map + model: merge the metadata into the model mmCIF and upload that;
+  - map-only: upload it as the metadata file. **This is not yet confirmed on a
+    OneDep site.**
+  - via the API, and the fallbacks if OneDep doesn't accept the file.
+  The text lives in `js/help.js`. Keep it in step with
+  `emdb-predep-dev/docs/onedep-metadata-routes.md`.
 - **Organisms via NCBI Taxonomy.** The Sample section has two tabs:
   - *Source organism*, and *Expression system*, which applies only to
     recombinant or multiple-source samples.

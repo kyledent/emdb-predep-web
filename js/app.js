@@ -3,6 +3,7 @@ import * as tax from "./taxonomy.js";
 import { checkField, fmtVoxel, gridIssues } from "./validate.js";
 import { harvestFile, readMrcHeader } from "./harvest.js";
 import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
+import { helpContent } from "./help.js";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -57,6 +58,7 @@ async function boot() {
   $("#btn-review").addEventListener("click", openReview);
   $("#btn-drafts").addEventListener("click", openDrafts);
   $("#btn-profiles").addEventListener("click", openProfiles);
+  $("#btn-help").addEventListener("click", () => openHelp());
   $("#btn-import").addEventListener("click", () => $("#import-input").click());
   $("#import-input").addEventListener("change", (e) => { handleFiles([...e.target.files]); e.target.value = ""; });
   setupDrop();
@@ -457,6 +459,10 @@ function dialog(title, ...body) {
   if (!dlg.open) dlg.showModal();
 }
 
+function openHelp() {
+  dialog("Help: using the exported files", h("div", { class: "helpdoc" }, ...helpContent(h)));
+}
+
 function openReview() {
   const spec = toSpec(state, data);
   const fields = caseFields(data, state.case);
@@ -493,9 +499,10 @@ function openReview() {
       h("button", { type: "button", onclick: () => download(`${base}_metadata.cif`, toMmcif(spec, data.links, base), "chemical/x-mmcif") }, "Download metadata mmCIF"),
       h("button", { type: "button", onclick: () => window.print() }, "Print crib sheet")),
     h("p", { class: "help" },
-      "deposition.json works with the emdb-predep CLI (", h("code", {}, "metadata validate"), ", ", h("code", {}, "metadata to-cif"), ", ", h("code", {}, "deposit plan"),
-      "). The metadata mmCIF holds the em_* categories: upload it to OneDep for map-only entries or merge it into your model with pdb_extract or ",
-      h("code", {}, "emdb-predep metadata to-cif"), ". Or keep this sheet open and copy values into the OneDep pages."),
+      "deposition.json is for the emdb-predep CLI and re-import. The metadata mmCIF holds the em_* categories: for map + model entries, ",
+      "merge it into your model (", h("code", {}, "emdb-predep metadata to-cif"), " or pdb_extract) and upload that; for map-only entries, upload it as the metadata file ",
+      "(not yet confirmed on a OneDep site). Or copy values from this sheet into the OneDep pages. ",
+      h("button", { class: "small", type: "button", onclick: () => openHelp() }, "How to use these files")),
     unconfirmedFields().length ? h("div", { class: "unconfirmed-box" },
       h("p", { class: "msg warning" }, `Assumed defaults, left out of the exports until confirmed (${unconfirmedFields().length}):`),
       h("ul", {}, unconfirmedFields().map((f) => h("li", {}, `${f.label}: ${state.values[f.item]}`))),

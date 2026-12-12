@@ -1,0 +1,67 @@
+// Help: what the exported files are and how to get them into OneDep.
+// Keep the claims here in step with emdb-predep-dev/docs/onedep-metadata-routes.md:
+// say "verified" only for what has been tried on a OneDep site.
+
+const ONEDEP = "https://deposit.wwpdb.org/deposition";
+const PDB_EXTRACT = "https://pdb-extract.wwpdb.org/";
+
+export function helpContent(h) {
+  const a = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+  const code = (t) => h("code", {}, t);
+  const pre = (t) => h("pre", { class: "cmd" }, t);
+  const step = (...c) => h("li", {}, ...c);
+
+  return [
+    h("p", { class: "msg warning" },
+      "Status: the metadata mmCIF is written to the PDBx/mmCIF dictionary and checked against it. ",
+      "It has not yet been uploaded to a OneDep site, so which pages it fills in is not yet confirmed. ",
+      "Always check every OneDep page; OneDep is the authority."),
+
+    h("h4", { id: "help-files" }, "The two files"),
+    h("ul", {},
+      step(h("strong", {}, "deposition.json"), ": everything you entered, including file names and contour levels. ",
+        "It is for the emdb-predep command-line tool and can be re-imported here (Import…). OneDep does not read it."),
+      step(h("strong", {}, "…_metadata.cif"), ": the experimental metadata as PDBx/mmCIF ",
+        code("em_*"), " categories (sample, specimen, imaging, image recording, processing, software, symmetry), ",
+        "with the ids and links between them. It has no coordinates. ",
+        "It does not include authors, citation, funding, molecule sequences or release instructions; ",
+        "OneDep asks for those on its own pages. Assumed defaults you have not confirmed are left out.")),
+
+    h("h4", { id: "help-model" }, "Map + model entries: merge into the model file (best-supported route)"),
+    h("p", {}, "OneDep reads metadata from the model mmCIF you upload and uses it to pre-fill its pages. ",
+      "This is the same route pdb_extract, Phenix and CCP4 use."),
+    h("ol", {},
+      step("Merge the metadata into your model, with the emdb-predep CLI:",
+        pre("emdb-predep metadata validate deposition.json\nemdb-predep metadata to-cif deposition.json --model model.cif -o model_with_metadata.cif"),
+        "or upload the model and the metadata to ", a(PDB_EXTRACT, "pdb_extract"), " and use its output."),
+      step("In ", a(ONEDEP, "OneDep"), ", on the File upload page, upload ", code("model_with_metadata.cif"),
+        " as the coordinate file (mmCIF), with your maps."),
+      step("Go through every page. Fill in what is empty and correct anything OneDep read differently.")),
+
+    h("h4", { id: "help-maponly" }, "Map-only entries: upload as a metadata file (not yet confirmed)"),
+    h("p", {}, "For map-only depositions, pdb_extract produces a ", h("em", {}, "map-only-metadata"),
+      " mmCIF that you upload to OneDep, and some pages are then filled in automatically. ",
+      "The exported file is the same kind of file: em_* categories, dictionary-valid. ",
+      "Whether OneDep accepts ours in place of pdb_extract's has not been tested yet."),
+    h("ol", {},
+      step("Check it first: ", code("emdb-predep metadata validate deposition.json"), "."),
+      step("In OneDep, on the File upload page, upload the ", code("_metadata.cif"),
+        " where OneDep offers a metadata (mmCIF) file for map-only entries."),
+      step("If OneDep rejects it or fills nothing in, fall back to either: (a) ", a(PDB_EXTRACT, "pdb_extract"),
+        "'s map-only route, copying values from the crib sheet into its template, or (b) the crib sheet alone, ",
+        "copying each value into the OneDep pages (the copy buttons help)."),
+      step("Either way, go through every page before you submit.")),
+
+    h("h4", { id: "help-api" }, "Depositing through the API (emdb-predep CLI)"),
+    h("p", {}, "The OneDep Deposition API (", code("emdb-predep deposit submit"), ") uploads files, the experiment type, ",
+      "and voxel size and contour level per map. It has no separate channel for metadata: for map + model entries, ",
+      "submit the merged model file from above as the model. You then finish in the OneDep pages from the link it prints."),
+    pre("emdb-predep deposit plan deposition.yaml          # all checks, contacts nothing\nemdb-predep deposit submit deposition.yaml --yes   # uploads to OneDep (production by default)"),
+    h("p", {}, "To rehearse without contacting wwPDB, run the local mock: ", code("emdb-predep mock-onedep"),
+      " (see the emdb-predep README, \"Rehearsing against a local mock\")."),
+
+    h("h4", { id: "help-privacy" }, "What leaves your computer"),
+    h("p", {}, "Nothing, until you upload to OneDep yourself. This page reads files locally; drafts are stored in this browser. ",
+      "The only network calls are optional NCBI Taxonomy lookups of organism names or ids (switch: NCBI lookups)."),
+  ];
+}
