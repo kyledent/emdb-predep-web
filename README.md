@@ -36,6 +36,19 @@ read locally, and only for headers and metadata. Nothing is uploaded.
 
 "Required" marks fields OneDep usually asks for. It is not an official rule set.
 
+**Defaults come in two kinds.**
+
+- **Case values** are exported as they are, because they follow from the case
+  and change with it: reconstruction method, aggregation state, symmetry type.
+- **Assumed setup values** (field emission gun, flood beam, nitrogen,
+  FSC 0.143, ...) are shown with a dashed outline and a *Confirm* button. They
+  are **left out of every export, and out of saved profiles, until
+  confirmed**. The review dialog lists them, with a *Confirm all* button.
+
+These assumed values are hand-picked common choices, not statistics.
+Drop-down lists and "did you mean" hints use OneDep's own vocabularies
+(`_pdbx_item_enumeration` in the PDBx dictionary).
+
 ## Run locally
 
 ES modules need http, so `file://` won't work:

@@ -424,7 +424,6 @@
       "FIELD EMISSION GUN",
       "LAB6",
       "TUNGSTEN HAIRPIN",
-      "COLD FIELD EMISSION GUN",
       "OTHER"
      ]
     },
@@ -626,8 +625,7 @@
       "BACK PROJECTION",
       "SIMULTANEOUS ITERATIVE (SIRT)",
       "ALGEBRAIC (ARTS)",
-      "EXACT BACK PROJECTION",
-      "OTHER"
+      "EXACT BACK PROJECTION"
      ]
     },
     {
@@ -707,10 +705,10 @@
      "suggest_names": [
       "EPU",
       "SerialEM",
-      "Tomo5",
+      "FEI tomography",
       "RELION",
       "cryoSPARC",
-      "MotionCor2",
+      "MotionCorr2",
       "CTFFIND",
       "Gctf",
       "crYOLO",

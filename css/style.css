@@ -61,6 +61,9 @@ nav a:hover { background: var(--chip); }
 .msg.warning { color: var(--warn); }
 .field.missing input, .field.missing select { border-color: var(--warn); }
 .field.has-error input, .field.has-error select { border-color: var(--err); }
+.field.unconfirmed input, .field.unconfirmed select { border-style: dashed; border-color: var(--warn); color: var(--muted); }
+.unconfirmed-box { border: 1px dashed var(--warn); border-radius: 6px; padding: 4px 12px 10px; margin-bottom: 10px; }
+.unconfirmed-box ul { margin: 4px 0 8px; padding-left: 18px; }
 .facts { font-size: 12px; color: var(--muted); }
 .facts .bad { color: var(--err); }
 

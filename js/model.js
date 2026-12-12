@@ -27,14 +27,37 @@ export function newState(data, caseId) {
   return s;
 }
 
-/** Case and field defaults fill only empty values. */
+/**
+ * Two kinds of default:
+ *  - "case": values that follow from the chosen case (method, aggregation state,
+ *    symmetry type). They are exported, and they follow the case when it changes.
+ *  - "default": assumed setup values (FIELD EMISSION GUN, ...). They are shown but
+ *    left out of every export until the depositor confirms them.
+ * Neither replaces a value from any other source.
+ */
 export function applyDefaults(state, data) {
   const c = data.sections.cases[state.case];
-  const set = (item, v) => {
-    if (isEmpty(state.values[item])) { state.values[item] = v; state.provenance[item] = { source: "default" }; }
-  };
-  for (const [item, v] of Object.entries(c.defaults || {})) set(item, v);
-  for (const f of caseFields(data, state.case)) if ("default" in f) set(f.item, f.default);
+  const caseDefaults = c.defaults || {};
+  for (const [item, p] of Object.entries(state.provenance)) {
+    if (p.source !== "case" && !(p.source === "default" && allCaseDefaultItems(data).has(item))) continue;
+    if (item in caseDefaults) { state.values[item] = caseDefaults[item]; state.provenance[item] = { source: "case" }; }
+    else { delete state.values[item]; delete state.provenance[item]; }   // e.g. symmetry type in tomography
+  }
+  for (const [item, v] of Object.entries(caseDefaults)) {
+    if (isEmpty(state.values[item])) { state.values[item] = v; state.provenance[item] = { source: "case" }; }
+  }
+  for (const f of caseFields(data, state.case)) {
+    if ("default" in f && isEmpty(state.values[f.item])) { state.values[f.item] = f.default; state.provenance[f.item] = { source: "default" }; }
+  }
+}
+
+function allCaseDefaultItems(data) {
+  return new Set(Object.values(data.sections.cases).flatMap((c) => Object.keys(c.defaults || {})));
+}
+
+/** An assumed default the depositor has not confirmed: shown, never exported. */
+export function isUnconfirmedDefault(state, item) {
+  return state.provenance[item]?.source === "default" && !isEmpty(state.values[item]);
 }
 
 export function isEmpty(v) {
@@ -68,14 +91,14 @@ export function toSpec(state, data) {
     provenance: {},
   };
   for (const [item, value] of Object.entries(v)) {
-    if (!item.startsWith("em_") || !visible.has(item) || isEmpty(value)) continue;
+    if (!item.startsWith("em_") || !visible.has(item) || isEmpty(value) || isUnconfirmedDefault(state, item)) continue;
     const [cat, key] = item.split(".");
     (spec.em[cat] ??= {})[key] = coerce(item, value, data);
   }
   const sw = state.software.filter((r) => r.name);
   if (sw.length) spec.em.em_software = sw.map(({ name, version, category }) => clean({ name, version, category }));
   for (const [item, p] of Object.entries(state.provenance)) {
-    if (visible.has(item) && !isEmpty(v[item]) && p.source !== "default") spec.provenance[item] = p;
+    if (visible.has(item) && !isEmpty(v[item]) && !["default", "case"].includes(p.source)) spec.provenance[item] = p;
   }
   return spec;
 }

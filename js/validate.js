@@ -1,5 +1,5 @@
 // Field validation, mirroring emdb_predep.metadata.spec (same ranges via sections.json).
-import { isEmpty, isRequired } from "./model.js";
+import { isEmpty, isRequired, isUnconfirmedDefault } from "./model.js";
 
 const NUMERIC = new Set(["float", "int", "positive_int", "float-range", "int-range"]);
 
@@ -12,15 +12,27 @@ export function validOrcid(orcid) {
   return d[15] === (check === 10 ? "X" : String(check));
 }
 
+// Vendor renames that make old names look unlike the current OneDep ones (FEI became TFS).
+const normName = (s) => String(s).toUpperCase().replace(/^FEI (TITAN )?(?=KRIOS|GLACIOS|TALOS|TUNDRA)/, "TFS ")
+  .replace(/^FEI (?=FALCON 4I)/, "TFS ").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+
+function bigrams(s) {
+  const out = new Map();
+  for (let i = 0; i < s.length - 1; i++) { const b = s.slice(i, i + 2); out.set(b, (out.get(b) || 0) + 1); }
+  return out;
+}
+
+/** Closest controlled-vocabulary values by character-pair (Dice) similarity. */
 function closest(value, options, n = 3) {
-  const v = String(value).toUpperCase();
-  const score = (o) => {
-    const u = o.toUpperCase();
-    if (u.includes(v) || v.includes(u)) return 0;
-    const words = v.split(/\W+/).filter(Boolean);
-    return -words.filter((w) => u.includes(w)).length;
+  const a = bigrams(normName(value));
+  const size = [...a.values()].reduce((x, y) => x + y, 0);
+  const dice = (o) => {
+    const b = bigrams(normName(o));
+    let shared = 0, total = size;
+    for (const [k, c] of b) { total += c; shared += Math.min(c, a.get(k) || 0); }
+    return total ? (2 * shared) / total : 0;
   };
-  return options.map((o) => [score(o), o]).filter(([s]) => s < 0 || s === 0).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, o]) => o);
+  return options.map((o) => [dice(o), o]).filter(([s]) => s >= 0.4).sort((x, y) => y[0] - x[0]).slice(0, n).map(([, o]) => o);
 }
 
 /** Returns {level: "error"|"warning"|"missing"|null, msg} */
@@ -28,6 +40,8 @@ export function checkField(field, value, state, data) {
   const required = isRequired(field, state.case);
   if (field.type === "software") return softwareCheck(state, required);
   if (isEmpty(value)) return required ? { level: "missing", msg: "Usually required" } : { level: null };
+  // An assumed default counts as not filled until confirmed (it is left out of exports).
+  if (isUnconfirmedDefault(state, field.item)) return { level: "unconfirmed", msg: "Assumed value: confirm or change it, or it is left out of the export" };
 
   const item = field.item;
   if (field.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) return { level: "error", msg: "Not an e-mail address" };

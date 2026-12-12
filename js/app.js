@@ -1,4 +1,4 @@
-import { applyDefaults, caseFields, fromSpec, isEmpty, isRequired, newState, SPEC_FORMAT, toSpec } from "./model.js";
+import { applyDefaults, caseFields, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, toSpec } from "./model.js";
 import { checkField, fmtVoxel, gridIssues } from "./validate.js";
 import { harvestFile, readMrcHeader } from "./harvest.js";
 import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
@@ -34,6 +34,7 @@ async function boot() {
   data = { sections, items: items.items, dictVersion: items.dictionary_version, links, countries };
   state = load(KEY.current, null);
   if (!state || !data.sections.cases[state.case]) state = newState(data, "spa_model");
+  else applyDefaults(state, data);   // also migrates drafts saved before case/field defaults were split
   $("#dict-version").textContent = `PDBx/mmCIF dictionary ${data.dictVersion}`;
   const sel = $("#case-select");
   for (const [id, c] of Object.entries(data.sections.cases)) sel.append(h("option", { value: id }, c.label));
@@ -75,15 +76,16 @@ function refresh() {
   const nav = $("#nav");
   nav.replaceChildren();
   for (const sec of data.sections.sections.filter((s) => caseDef.sections.includes(s.id))) {
-    let req = 0, done = 0, errs = 0;
+    let req = 0, done = 0, errs = 0, unconf = 0;
     for (const f of fields.filter((x) => x.section === sec.id)) {
       const r = checkField(f, f.type === "software" ? null : state.values[f.item], state, data);
-      if (isRequired(f, state.case)) { req++; if (r.level !== "missing") done++; }
+      if (isRequired(f, state.case)) { req++; if (r.level !== "missing" && r.level !== "unconfirmed") done++; }
       if (r.level === "error") errs++;
+      if (r.level === "unconfirmed") unconf++;
       updateFieldMsg(f, r);
     }
-    const cls = errs ? "err" : done === req ? "done" : "todo";
-    const text = errs ? `${errs} error${errs > 1 ? "s" : ""}` : req ? `${done}/${req}` : "optional";
+    const cls = errs ? "err" : done === req && !unconf ? "done" : "todo";
+    const text = errs ? `${errs} error${errs > 1 ? "s" : ""}` : (req ? `${done}/${req}` : "optional") + (unconf ? ` · ${unconf} to confirm` : "");
     const badge = $(`#badge-${sec.id}`);
     if (badge) { badge.className = `badge ${cls}`; badge.textContent = text; }
     nav.append(h("a", { href: `#sec-${sec.id}` }, sec.label, h("span", { class: `badge ${cls}` }, text)));
@@ -97,12 +99,28 @@ function updateFieldMsg(f, r) {
   if (!wrap) return;
   wrap.classList.toggle("missing", r.level === "missing");
   wrap.classList.toggle("has-error", r.level === "error");
+  wrap.classList.toggle("unconfirmed", r.level === "unconfirmed");
   const msg = $(".msg", wrap);
-  msg.className = `msg ${r.level === "missing" ? "warning" : r.level || ""}`;
+  msg.className = `msg ${["missing", "unconfirmed"].includes(r.level) ? "warning" : r.level || ""}`;
   msg.textContent = r.level === "missing" ? "" : r.msg || "";
   const src = $(".src", wrap);
   const p = state.provenance[f.item];
-  src.replaceChildren(...(p && !isEmpty(state.values[f.item]) && p.source !== "manual" ? ["from ", h("b", {}, p.source)] : []));
+  if (isUnconfirmedDefault(state, f.item)) {
+    src.replaceChildren("assumed default ", h("button", { class: "small", type: "button", onclick: () => confirmDefaults([f.item]) }, "Confirm"));
+  } else if (p?.source === "case") {
+    src.replaceChildren("set by the case");
+  } else {
+    src.replaceChildren(...(p && !isEmpty(state.values[f.item]) && p.source !== "manual" ? ["from ", h("b", {}, p.source)] : []));
+  }
+}
+
+function confirmDefaults(items) {
+  for (const item of items) if (isUnconfirmedDefault(state, item)) state.provenance[item] = { source: "confirmed default" };
+  save(); refresh();
+}
+
+function unconfirmedFields() {
+  return caseFields(data, state.case).filter((f) => isUnconfirmedDefault(state, f.item));
 }
 
 function setValue(item, value, source = "manual") {
@@ -311,7 +329,7 @@ function openReview() {
       }
       let v = state.values[f.item];
       if (f.type === "readonly") { const hd = state.headers["files.primary_map"]?.[0]; v = hd?.voxel ? fmtVoxel(hd.voxel) : null; }
-      if (isEmpty(v)) continue;
+      if (isEmpty(v) || isUnconfirmedDefault(state, f.item)) continue;
       const text = Array.isArray(v) ? v.join(", ") : v;
       const units = UNITS[data.items[f.item]?.units] || "";
       rows.push(h("tr", {}, h("td", {}, f.label), h("td", {}, `${text}${units ? " " + units : ""}`, state.provenance[f.item]?.source && state.provenance[f.item].source !== "manual" ? h("div", { class: "src" }, `from ${state.provenance[f.item].source}`) : null), h("td", {}, copyBtn(text))));
@@ -327,6 +345,10 @@ function openReview() {
       "deposition.json works with the emdb-predep CLI (", h("code", {}, "metadata validate"), ", ", h("code", {}, "metadata to-cif"), ", ", h("code", {}, "deposit plan"),
       "). The metadata mmCIF holds the em_* categories: upload it to OneDep for map-only entries or merge it into your model with pdb_extract or ",
       h("code", {}, "emdb-predep metadata to-cif"), ". Or keep this sheet open and copy values into the OneDep pages."),
+    unconfirmedFields().length ? h("div", { class: "unconfirmed-box" },
+      h("p", { class: "msg warning" }, `Assumed defaults, left out of the exports until confirmed (${unconfirmedFields().length}):`),
+      h("ul", {}, unconfirmedFields().map((f) => h("li", {}, `${f.label}: ${state.values[f.item]}`))),
+      h("button", { type: "button", onclick: () => { confirmDefaults(unconfirmedFields().map((f) => f.item)); openReview(); } }, "Confirm all of these")) : null,
     missing.length ? h("p", { class: "msg warning" }, `Still missing (${missing.length}): ${missing.join(", ")}`) : h("p", { class: "msg" }, "All usually-required fields are filled."),
     problems.length ? h("div", {}, problems.map((p) => h("div", { class: "msg error" }, "⚠ " + p))) : null,
     ...crib);
@@ -375,7 +397,9 @@ function openProfiles() {
       if (!name.value.trim()) { name.focus(); return; }
       const secs = [...checks.querySelectorAll("input:checked")].map((c) => c.value);
       const fields = caseFields(data, state.case).filter((f) => secs.includes(f.section) && f.type !== "software");
-      const values = Object.fromEntries(fields.filter((f) => !isEmpty(state.values[f.item])).map((f) => [f.item, state.values[f.item]]));
+      // profiles carry what the depositor stands behind: no unconfirmed defaults, no case-defined values
+      const values = Object.fromEntries(fields.filter((f) => !isEmpty(state.values[f.item]) && !isUnconfirmedDefault(state, f.item)
+        && state.provenance[f.item]?.source !== "case").map((f) => [f.item, state.values[f.item]]));
       const scope = `${kind.value}:${name.value.trim().replace(/\s+/g, "-")}`;
       const p = { scope, parents: [], values, software: secs.includes("software") ? structuredClone(state.software.filter((s) => s.name)) : [] };
       store(KEY.profiles, [...profiles.filter((x) => x.scope !== scope), p]);
