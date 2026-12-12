@@ -1,0 +1,563 @@
+{
+"dictionary_version": "5.420",
+"items": {
+"em_entity_assembly.name": {
+"enum": [],
+"type": "text",
+"units": null
+},
+"em_entity_assembly.source": {
+"enum": [
+"NATURAL",
+"RECOMBINANT",
+"MULTIPLE SOURCES",
+"SYNTHETIC"
+],
+"type": "line",
+"units": null
+},
+"em_entity_assembly.type": {
+"enum": [],
+"type": "line",
+"units": null
+},
+"em_entity_assembly.oligomeric_details": {
+"enum": [],
+"type": "text",
+"units": null
+},
+"em_entity_assembly_naturalsource.organism": {
+"enum": [],
+"type": "line",
+"units": null
+},
+"em_entity_assembly_naturalsource.ncbi_tax_id": {
+"enum": [],
+"type": "positive_int",
+"units": null
+},
+"em_entity_assembly_recombinant.organism": {
+"enum": [],
+"type": "line",
+"units": null
+},
+"em_entity_assembly_molwt.value": {
+"enum": [],
+"type": "float",
+"units": null
+},
+"em_entity_assembly_molwt.units": {
+"enum": [
+"MEGADALTONS",
+"KILODALTONS/NANOMETER"
+],
+"type": "code",
+"units": null
+},
+"em_entity_assembly_molwt.experimental_flag": {
+"enum": [
+"YES",
+"NO"
+],
+"type": "code",
+"units": null
+},
+"em_specimen.concentration": {
+"enum": [],
+"type": "float",
+"units": "mg_per_ml"
+},
+"em_specimen.vitrification_applied": {
+"enum": [
+"YES",
+"NO"
+],
+"type": "boolean",
+"units": null
+},
+"em_specimen.staining_applied": {
+"enum": [
+"YES",
+"NO"
+],
+"type": "boolean",
+"units": null
+},
+"em_specimen.embedding_applied": {
+"enum": [
+"YES",
+"NO"
+],
+"type": "boolean",
+"units": null
+},
+"em_buffer.ph": {
+"enum": [],
+"type": "float",
+"units": null
+},
+"em_buffer.details": {
+"enum": [],
+"type": "text",
+"units": null
+},
+"em_sample_support.grid_material": {
+"enum": [
+"COPPER",
+"COPPER/PALLADIUM",
+"COPPER/RHODIUM",
+"GOLD",
+"GRAPHENE OXIDE",
+"NICKEL",
+"NICKEL/TITANIUM",
+"PLATINUM",
+"SILICON NITRIDE",
+"TUNGSTEN",
+"TITANIUM",
+"MOLYBDENUM"
+],
+"type": "line",
+"units": null
+},
+"em_sample_support.grid_mesh_size": {
+"enum": [],
+"type": "int",
+"units": null
+},
+"em_sample_support.film_material": {
+"enum": [
+"CARBON",
+"FORMVAR PLUS CARBON",
+"CELLULOSE ACETATE PLUS CARBON",
+"PARLODION PLUS CARBON",
+"HOLEY CARBON",
+"SILICON DIOXIDE"
+],
+"type": "line",
+"units": null
+},
+"em_sample_support.details": {
+"enum": [],
+"type": "text",
+"units": null
+},
+"em_vitrification.cryogen_name": {
+"enum": [
+"HELIUM",
+"NITROGEN",
+"PROPANE",
+"ETHANE",
+"ETHANE-PROPANE",
+"METHANE",
+"FREON 22",
+"FREON 12",
+"OTHER"
+],
+"type": "line",
+"units": null
+},
+"em_vitrification.instrument": {
+"enum": [
+"CHAMELEON",
+"CRYOGENIUM",
+"CRYOSOL VITROJET",
+"CRYOWRITER",
+"EMS-002 RAPID IMMERSION FREEZER",
+"FEI VITROBOT MARK I",
+"FEI VITROBOT MARK II",
+"FEI VITROBOT MARK III",
+"FEI VITROBOT MARK IV",
+"GATAN CRYOPLUNGE 3",
+"HOMEMADE PLUNGER",
+"LEICA PLUNGER",
+"LEICA EM GP",
+"LEICA EM GP2",
+"LEICA EM CPC",
+"LEICA KF80",
+"REICHERT-JUNG PLUNGER",
+"SPOTITON",
+"SPT LABTECH CHAMELEON",
+"ZEISS PLUNGE FREEZER CRYOBOX"
+],
+"type": "line",
+"units": null
+},
+"em_vitrification.humidity": {
+"enum": [],
+"type": "float",
+"units": null
+},
+"em_vitrification.chamber_temperature": {
+"enum": [],
+"type": "float",
+"units": "kelvins"
+},
+"em_vitrification.details": {
+"enum": [],
+"type": "text",
+"units": null
+},
+"em_imaging.microscope_model": {
+"enum": [
+"FEI MORGAGNI",
+"FEI POLARA 300",
+"FEI TALOS ARCTICA",
+"FEI TECNAI 10",
+"FEI TECNAI 12",
+"FEI TECNAI 20",
+"FEI TECNAI F20",
+"FEI TECNAI F30",
+"FEI TECNAI ARCTICA",
+"FEI TECNAI SPHERA",
+"FEI TECNAI SPIRIT",
+"FEI TITAN",
+"FEI TITAN KRIOS",
+"FEI/PHILIPS CM10",
+"FEI/PHILIPS CM12",
+"FEI/PHILIPS CM120T",
+"FEI/PHILIPS CM200FEG",
+"FEI/PHILIPS CM200FEG/SOPHIE",
+"FEI/PHILIPS CM200FEG/ST",
+"FEI/PHILIPS CM200FEG/UT",
+"FEI/PHILIPS CM200T",
+"FEI/PHILIPS CM300FEG/HE",
+"FEI/PHILIPS CM300FEG/ST",
+"FEI/PHILIPS CM300FEG/T",
+"FEI/PHILIPS EM400",
+"FEI/PHILIPS EM420",
+"HITACHI EF2000",
+"HITACHI EF3000",
+"HITACHI H7600",
+"HITACHI HF2000",
+"HITACHI HF3000",
+"HITACHI H3000 UHVEM",
+"HITACHI H-9500SD",
+"JEOL 100B",
+"JEOL 100CX",
+"JEOL 1000EES",
+"JEOL 1010",
+"JEOL 1200",
+"JEOL 1200EX",
+"JEOL 1200EXII",
+"JEOL 1230",
+"JEOL 1400",
+"JEOL 1400/HR + YPS FEG",
+"JEOL 2000EX",
+"JEOL 2000EXII",
+"JEOL 2010",
+"JEOL 2010F",
+"JEOL 2010HT",
+"JEOL 2010HC",
+"JEOL 2010UHR",
+"JEOL 2011",
+"JEOL 2100",
+"JEOL 2100F",
+"JEOL 2200FS",
+"JEOL 2200FSC",
+"JEOL 3000SFF",
+"JEOL 3100FEF",
+"JEOL 3100FFC",
+"JEOL 3200FS",
+"JEOL 3200FSC",
+"JEOL JEM-F200",
+"JEOL KYOTO-3000SFF",
+"JEOL 3200FSC",
+"JEOL 4000",
+"JEOL 4000EX",
+"JEOL CRYO ARM 200",
+"JEOL CRYO ARM 300",
+"SHUIMU TOTEM 120S",
+"SHUIMU TOTEM 200S",
+"SHUIMU TOTEM 300S",
+"SIEMENS SULEIKA",
+"TFS GLACIOS",
+"TFS KRIOS",
+"TFS TALOS",
+"TFS TALOS F200C",
+"TFS TALOS L120C",
+"TFS TITAN THEMIS",
+"TFS TUNDRA",
+"ZEISS LEO912",
+"ZEISS LIBRA120PLUS"
+],
+"type": "line",
+"units": null
+},
+"em_imaging.electron_source": {
+"enum": [],
+"type": "line",
+"units": null
+},
+"em_imaging.accelerating_voltage": {
+"enum": [],
+"type": "int",
+"units": "kilovolts"
+},
+"em_imaging.illumination_mode": {
+"enum": [
+"FLOOD BEAM",
+"SPOT SCAN",
+"OTHER"
+],
+"type": "line",
+"units": null
+},
+"em_imaging.mode": {
+"enum": [
+"4D-STEM",
+"BRIGHT FIELD",
+"DARK FIELD",
+"DIFFRACTION",
+"OTHER"
+],
+"type": "line",
+"units": null
+},
+"em_imaging.nominal_cs": {
+"enum": [],
+"type": "float",
+"units": "millimetres"
+},
+"em_imaging.nominal_defocus_min": {
+"enum": [],
+"type": "float",
+"units": "nanometres"
+},
+"em_imaging.nominal_defocus_max": {
+"enum": [],
+"type": "float",
+"units": "nanometres"
+},
+"em_imaging.nominal_magnification": {
+"enum": [],
+"type": "int",
+"units": null
+},
+"em_imaging.calibrated_magnification": {
+"enum": [],
+"type": "int",
+"units": null
+},
+"em_imaging.specimen_holder_model": {
+"enum": [
+"FEI TITAN KRIOS AUTOGRID HOLDER",
+"FISCHIONE 2550",
+"FISCHIONE INSTRUMENTS DUAL AXIS TOMOGRAPHY HOLDER",
+"GATAN 626 SINGLE TILT LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN 910 MULTI-SPECIMEN SINGLE TILT CRYO TRANSFER HOLDER",
+"GATAN 914 HIGH TILT LIQUID NITROGEN CRYO TRANSFER TOMOGRAPHY HOLDER",
+"GATAN 915 DOUBLE TILT LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN CHDT 3504 DOUBLE TILT HIGH RESOLUTION NITROGEN COOLING HOLDER",
+"GATAN CT3500 SINGLE TILT LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN CT3500TR SINGLE TILT ROTATION LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN ELSA 698 SINGLE TILT LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN HC 3500 SINGLE TILT HEATING/NITROGEN COOLING HOLDER",
+"GATAN HCHDT 3010 DOUBLE TILT HIGH RESOLUTION HELIUM COOLING HOLDER",
+"GATAN HCHST 3008 SINGLE TILT HIGH RESOLUTION HELIUM COOLING HOLDER",
+"GATAN HELIUM",
+"GATAN LIQUID NITROGEN",
+"GATAN UHRST 3500 SINGLE TILT ULTRA HIGH RESOLUTION NITROGEN COOLING HOLDER",
+"GATAN ULTDT ULTRA LOW TEMPERATURE DOUBLE TILT HELIUM COOLING HOLDER",
+"GATAN ULTST ULTRA LOW TEMPERATURE SINGLE TILT HELIUM COOLING HOLDER",
+"HOME BUILD",
+"JEOL",
+"JEOL CRYOSPECPORTER",
+"JEOL 3200FSC CRYOHOLDER",
+"PHILIPS ROTATION HOLDER",
+"SIDE ENTRY, EUCENTRIC",
+"OTHER"
+],
+"type": "line",
+"units": null
+},
+"em_imaging.cryogen": {
+"enum": [
+"NITROGEN",
+"HELIUM"
+],
+"type": "text",
+"units": null
+},
+"em_imaging.alignment_procedure": {
+"enum": [
+"NONE",
+"BASIC",
+"ZEMLIN TABLEAU",
+"COMA FREE",
+"OTHER"
+],
+"type": "line",
+"units": null
+},
+"em_imaging.c2_aperture_diameter": {
+"enum": [],
+"type": "float",
+"units": "microns"
+},
+"em_imaging.tilt_angle_min": {
+"enum": [],
+"type": "float",
+"units": "degrees"
+},
+"em_imaging.tilt_angle_max": {
+"enum": [],
+"type": "float",
+"units": "degrees"
+},
+"em_image_recording.film_or_detector_model": {
+"enum": [],
+"type": "line",
+"units": null
+},
+"em_image_recording.detector_mode": {
+"enum": [
+"COUNTING",
+"INTEGRATING",
+"SUPER-RESOLUTION",
+"OTHER"
+],
+"type": "line",
+"units": null
+},
+"em_image_recording.avg_electron_dose_per_image": {
+"enum": [],
+"type": "float",
+"units": "electrons_angstrom_squared"
+},
+"em_image_recording.avg_electron_dose_per_subtomogram": {
+"enum": [],
+"type": "float",
+"units": "electrons_angstrom_squared"
+},
+"em_image_recording.num_grids_imaged": {
+"enum": [],
+"type": "positive_int",
+"units": null
+},
+"em_image_recording.num_real_images": {
+"enum": [],
+"type": "positive_int",
+"units": null
+},
+"em_image_recording.average_exposure_time": {
+"enum": [],
+"type": "float",
+"units": "seconds"
+},
+"em_ctf_correction.type": {
+"enum": [],
+"type": "line",
+"units": null
+},
+"em_particle_selection.num_particles_selected": {
+"enum": [],
+"type": "positive_int",
+"units": null
+},
+"em_3d_reconstruction.num_particles": {
+"enum": [],
+"type": "int",
+"units": null
+},
+"em_3d_reconstruction.resolution": {
+"enum": [],
+"type": "float",
+"units": "angstroms"
+},
+"em_3d_reconstruction.resolution_method": {
+"enum": [],
+"type": "text",
+"units": null
+},
+"em_3d_reconstruction.symmetry_type": {
+"enum": [
+"POINT",
+"HELICAL",
+"2D CRYSTAL",
+"3D CRYSTAL"
+],
+"type": "line",
+"units": null
+},
+"em_3d_reconstruction.algorithm": {
+"enum": [],
+"type": "text",
+"units": null
+},
+"em_single_particle_entity.point_symmetry": {
+"enum": [],
+"type": "point_group",
+"units": null
+},
+"em_helical_entity.axial_symmetry": {
+"enum": [],
+"type": "point_group_helical",
+"units": null
+},
+"em_helical_entity.angular_rotation_per_subunit": {
+"enum": [],
+"type": "float",
+"units": "degrees"
+},
+"em_helical_entity.axial_rise_per_subunit": {
+"enum": [],
+"type": "float",
+"units": "angstroms"
+},
+"em_3d_fitting.ref_protocol": {
+"enum": [
+"RIGID BODY FIT",
+"FLEXIBLE FIT",
+"BACKBONE TRACE",
+"AB INITIO MODEL",
+"OTHER"
+],
+"type": "line",
+"units": null
+},
+"em_3d_fitting.ref_space": {
+"enum": [
+"REAL",
+"RECIPROCAL"
+],
+"type": "line",
+"units": null
+},
+"em_3d_fitting.target_criteria": {
+"enum": [],
+"type": "text",
+"units": null
+},
+"em_3d_fitting.overall_b_value": {
+"enum": [],
+"type": "float",
+"units": null
+},
+"em_software.category": {
+"enum": [
+"IMAGE ACQUISITION",
+"PARTICLE SELECTION",
+"VOLUME SELECTION",
+"CLASSIFICATION",
+"MASKING",
+"RECONSTRUCTION",
+"INITIAL EULER ASSIGNMENT",
+"FINAL EULER ASSIGNMENT",
+"CTF CORRECTION",
+"LAYERLINE INDEXING",
+"DIFFRACTION INDEXING",
+"MODEL FITTING",
+"MODEL REFINEMENT",
+"SERIES ALIGNMENT",
+"MOLECULAR REPLACEMENT",
+"LATTICE DISTORTION CORRECTION",
+"SYMMETRY DETERMINATION",
+"CRYSTALLOGRAPHY MERGING",
+"EWALD SPHERE CORRECTION",
+"OTHER"
+],
+"type": "line",
+"units": null
+}
+}
+}

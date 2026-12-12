@@ -1,0 +1,80 @@
+# EMDB deposition prep (web)
+
+A static web page for preparing EMDB/OneDep deposition metadata before you open
+the OneDep pages. It runs entirely in your browser. Files you pick or drop are
+read locally, and only for headers and metadata. Nothing is uploaded.
+
+## What it does
+
+- **Case-driven form.** Pick single particle (with or without a model),
+  helical, subtomogram averaging or tomography. You see only the sections and
+  fields that case needs, with a count of filled required fields per section.
+- **Dictionary-aware inputs.** Controlled vocabularies, units and plausibility
+  ranges come from the PDBx/mmCIF dictionary (v5.420). Validation includes
+  ORCID checksums, the OneDep country list and the defocus range order.
+- **Pre-fill from files** (drop them on the page):
+  - RELION `postprocess.star`: resolution, half maps, mask
+  - `run_data.star` (also `.gz`): voltage, Cs, particle count
+  - `job.star`: symmetry
+  - a previous entry's mmCIF: em_* values as weak defaults, plus software
+  - map headers: box, voxel size, mode, axis order, half-map/mask grid consistency
+- **Profiles.** Save facility, instrument, lab or person values once and apply
+  them to any deposition. Export and import them as JSON to share with colleagues.
+- **Provenance.** Every pre-filled field shows where its value came from.
+- **Exports**
+  - `deposition.json`: the [emdb-predep](https://github.com/kyledent/emdb-predep)
+    spec. The CLI uses it for checks, mmCIF generation and API deposition
+    (`emdb-predep metadata validate`, `metadata to-cif`, `deposit plan`).
+    Put it in the folder with the data files: the spec stores file names, not paths.
+  - **Metadata mmCIF**: the em_* categories with ids and links. Use it for
+    map-only entries, or merge it into your model with pdb_extract or
+    `emdb-predep metadata to-cif --model`.
+  - **Crib sheet**: page-by-page values with copy buttons for the OneDep web
+    pages. You can also print it.
+- **Drafts** autosave in the browser (localStorage). Use *Drafts → Export* to
+  move a draft to another machine.
+
+"Required" marks fields OneDep usually asks for. It is not an official rule set.
+
+## Run locally
+
+ES modules need http, so `file://` won't work:
+
+```
+python -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+## Host on GitHub Pages
+
+Settings → Pages → Deploy from a branch → `main` / root. The `.nojekyll` file
+makes Pages serve the files as they are.
+
+## Data files
+
+`data/` is generated from the Python package so that the CLI and the app share
+one set of definitions. Do not edit it by hand. Edit
+`emdb_predep/metadata/sections.json` or `links.json` in emdb-predep, then run:
+
+```
+python scripts/build_web_data.py ../emdb-predep-web/data
+```
+
+| File | Content |
+|---|---|
+| `sections.json` | cases, sections, fields, defaults, plausibility ranges |
+| `links.json` | mmCIF id/link rules for the em_* categories |
+| `items.json` | dictionary facts (type, units, enums) for the fields used |
+| `countries.json` | OneDep's country list (from `onedep_lib`) |
+
+## Layout
+
+```
+index.html, css/style.css
+js/app.js       UI: form, profiles, drafts, review/export
+js/model.js     state <-> deposition spec
+js/validate.js  field checks (same ranges as the CLI)
+js/harvest.js   STAR / mmCIF / MRC-header readers
+js/export.js    mmCIF writer, profile import/export
+```

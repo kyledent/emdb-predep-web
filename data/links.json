@@ -1,0 +1,38 @@
+{
+  "note": "How em_* categories link to each other when written to mmCIF. Single-row categories get id '1'. A link is written only if its target category is present. Shared by metadata/mmcif.py and the web app.",
+  "links": {
+    "em_experiment": {"entity_assembly_id": "1"},
+    "em_entity_assembly": {"parent_id": "0"},
+    "em_entity_assembly_naturalsource": {"entity_assembly_id": "1"},
+    "em_entity_assembly_recombinant": {"entity_assembly_id": "1"},
+    "em_entity_assembly_molwt": {"entity_assembly_id": "1"},
+    "em_specimen": {"experiment_id": "1"},
+    "em_buffer": {"specimen_id": "1"},
+    "em_sample_support": {"specimen_id": "1"},
+    "em_vitrification": {"specimen_id": "1"},
+    "em_imaging": {"specimen_id": "1"},
+    "em_image_recording": {"imaging_id": "1"},
+    "em_image_processing": {"image_recording_id": "1"},
+    "em_ctf_correction": {"em_image_processing_id": "1"},
+    "em_particle_selection": {"image_processing_id": "1"},
+    "em_3d_reconstruction": {"image_processing_id": "1"},
+    "em_single_particle_entity": {"image_processing_id": "1"},
+    "em_helical_entity": {"image_processing_id": "1", "entity_assembly_id": "1"}
+  },
+  "targets": {
+    "entity_assembly_id": "em_entity_assembly",
+    "experiment_id": "em_experiment",
+    "specimen_id": "em_specimen",
+    "imaging_id": "em_imaging",
+    "image_recording_id": "em_image_recording",
+    "image_processing_id": "em_image_processing",
+    "em_image_processing_id": "em_image_processing",
+    "fitting_id": "em_3d_fitting"
+  },
+  "implied": {
+    "em_specimen": ["em_imaging", "em_vitrification", "em_buffer", "em_sample_support"],
+    "em_image_processing": ["em_3d_reconstruction", "em_ctf_correction", "em_single_particle_entity", "em_helical_entity", "em_particle_selection", "em_software"]
+  },
+  "software_links": {"IMAGE ACQUISITION": "imaging_id", "MODEL FITTING": "fitting_id", "MODEL REFINEMENT": "fitting_id"},
+  "software_default_link": "image_processing_id"
+}

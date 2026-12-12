@@ -1,0 +1,119 @@
+// State <-> spec conversion. The spec format is shared with the emdb-predep CLI.
+
+export const SPEC_FORMAT = "emdb-predep-spec";
+const LIST_FILES = ["files.half_maps", "files.masks", "files.additional_maps"];
+const NUMERIC = new Set(["float", "int", "positive_int", "float-range", "int-range"]);
+
+export function caseFields(data, caseId) {
+  const c = data.sections.cases[caseId];
+  const out = [];
+  for (const sec of data.sections.sections) {
+    if (!c.sections.includes(sec.id)) continue;
+    for (const f of sec.fields) {
+      if (f.cases && !f.cases.includes(caseId)) continue;
+      out.push({ ...f, section: sec.id });
+    }
+  }
+  return out;
+}
+
+export function isRequired(field, caseId) {
+  return field.required === true || (Array.isArray(field.required) && field.required.includes(caseId));
+}
+
+export function newState(data, caseId) {
+  const s = { case: caseId, name: "", values: {}, software: [], provenance: {}, headers: {}, updated: Date.now() };
+  applyDefaults(s, data);
+  return s;
+}
+
+/** Case and field defaults fill only empty values. */
+export function applyDefaults(state, data) {
+  const c = data.sections.cases[state.case];
+  const set = (item, v) => {
+    if (isEmpty(state.values[item])) { state.values[item] = v; state.provenance[item] = { source: "default" }; }
+  };
+  for (const [item, v] of Object.entries(c.defaults || {})) set(item, v);
+  for (const f of caseFields(data, state.case)) if ("default" in f) set(f.item, f.default);
+}
+
+export function isEmpty(v) {
+  return v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+}
+
+export function coerce(item, value, data) {
+  const d = data.items[item];
+  if (!d || isEmpty(value) || !NUMERIC.has(d.type)) return value;
+  const n = Number(String(value).trim());
+  return Number.isFinite(n) ? n : value;
+}
+
+export function toSpec(state, data) {
+  const c = data.sections.cases[state.case];
+  const visible = new Set(caseFields(data, state.case).map((f) => f.item));
+  for (const item of Object.keys(c.defaults || {})) visible.add(item);
+  const v = state.values;
+  const spec = {
+    format: SPEC_FORMAT, version: 1, case: state.case, name: state.name || undefined,
+    depositor: { email: v["depositor.email"] || null, orcids: v["depositor.orcids"] || [], country: v["depositor.country"] || null },
+    experiment: { subtype: c.subtype },
+    files: {
+      primary_map: v["files.primary_map"] || null,
+      half_maps: v["files.half_maps"] || [], masks: v["files.masks"] || [], additional_maps: v["files.additional_maps"] || [],
+      model: c.coordinates ? v["files.model"] || null : null,
+      image: v["files.image"] || null, fsc_xml: v["files.fsc_xml"] || null,
+    },
+    map: { contour: isEmpty(v["map.contour"]) ? null : Number(v["map.contour"]) },
+    em: {},
+    provenance: {},
+  };
+  for (const [item, value] of Object.entries(v)) {
+    if (!item.startsWith("em_") || !visible.has(item) || isEmpty(value)) continue;
+    const [cat, key] = item.split(".");
+    (spec.em[cat] ??= {})[key] = coerce(item, value, data);
+  }
+  const sw = state.software.filter((r) => r.name);
+  if (sw.length) spec.em.em_software = sw.map(({ name, version, category }) => clean({ name, version, category }));
+  for (const [item, p] of Object.entries(state.provenance)) {
+    if (visible.has(item) && !isEmpty(v[item]) && p.source !== "default") spec.provenance[item] = p;
+  }
+  return spec;
+}
+
+export function fromSpec(spec, data) {
+  const caseId = spec.case && data.sections.cases[spec.case] ? spec.case : guessCase(spec, data);
+  const s = newState(data, caseId);
+  s.name = spec.name || "";
+  const d = spec.depositor || {};
+  const f = spec.files || {};
+  const put = (item, val) => { if (!isEmpty(val)) s.values[item] = val; };
+  put("depositor.email", d.email); put("depositor.orcids", d.orcids); put("depositor.country", d.country);
+  for (const k of ["primary_map", "model", "image", "fsc_xml"]) put(`files.${k}`, fileName(f[k]));
+  for (const k of LIST_FILES) put(k, (f[k.split(".")[1]] || []).map(fileName));
+  const contour = (spec.map || {}).contour ?? (typeof f.primary_map === "object" && f.primary_map ? f.primary_map.contour : null);
+  put("map.contour", contour);
+  for (const [cat, row] of Object.entries(spec.em || {})) {
+    if (cat === "em_software") { s.software = (row || []).map((r) => ({ ...r })); continue; }
+    for (const [key, val] of Object.entries(row || {})) put(`${cat}.${key}`, val);
+  }
+  for (const [item, p] of Object.entries(spec.provenance || {})) s.provenance[item] = { source: p.source || p.scope || "import", ...p };
+  return s;
+}
+
+function guessCase(spec, data) {
+  const sub = (spec.experiment || {}).subtype || "single";
+  const hasModel = !!(spec.files || {}).model;
+  if (sub === "single") return hasModel ? "spa_model" : "spa_map";
+  const found = Object.entries(data.sections.cases).find(([, c]) => c.subtype === sub);
+  return found ? found[0] : "spa_model";
+}
+
+function fileName(entry) {
+  if (!entry) return null;
+  const p = typeof entry === "object" ? entry.path : entry;
+  return p ? String(p).split(/[\\/]/).pop() : null;
+}
+
+function clean(o) {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => !isEmpty(v)));
+}

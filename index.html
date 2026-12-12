@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EMDB deposition prep</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>EMDB deposition prep</strong>
+      <span class="privacy" title="Everything stays in this browser. Files are read locally for headers and metadata; nothing is uploaded.">runs locally · nothing uploaded</span>
+    </div>
+    <div class="controls">
+      <label>Case
+        <select id="case-select"></select>
+      </label>
+      <label>Draft
+        <input id="draft-name" placeholder="name this deposition">
+      </label>
+      <button id="btn-drafts" type="button">Drafts</button>
+      <button id="btn-profiles" type="button">Profiles</button>
+      <button id="btn-import" type="button">Import…</button>
+      <button id="btn-review" type="button" class="primary">Review &amp; export</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav id="nav" aria-label="Sections"></nav>
+    <main id="main">
+      <section id="dropzone" class="dropzone" tabindex="0">
+        <strong>Drop files to pre-fill</strong>
+        <span>RELION <code>postprocess.star</code>, <code>run_data.star</code>, <code>job.star</code> · a previous entry's mmCIF ·
+          a saved draft or profile (<code>.json</code>) · maps (header only)</span>
+        <input id="drop-input" type="file" multiple hidden>
+        <div id="drop-log" class="drop-log"></div>
+      </section>
+      <div id="sections"></div>
+    </main>
+  </div>
+
+  <dialog id="dialog"><div id="dialog-body"></div></dialog>
+  <input id="import-input" type="file" accept=".json,.cif,.star,.gz" multiple hidden>
+
+  <footer class="foot">
+    <span id="dict-version"></span> ·
+    Field names are PDBx/mmCIF items; "required" marks what OneDep usually asks for, not an official rule set.
+  </footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

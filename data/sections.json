@@ -1,0 +1,734 @@
+{
+ "version": 1,
+ "note": "Form definition shared by the CLI and the web app. Items starting em_ are PDBx/mmCIF items (checked against the dictionary by tests); others are spec keys. 'required' means usually required by OneDep for that case, not an official rule set.",
+ "ranges": {
+  "em_imaging.accelerating_voltage": [
+   60,
+   400,
+   "kV"
+  ],
+  "em_imaging.nominal_cs": [
+   0,
+   10,
+   "mm"
+  ],
+  "em_imaging.nominal_defocus_min": [
+   50,
+   20000,
+   "nm (not micrometres or Angstrom)"
+  ],
+  "em_imaging.nominal_defocus_max": [
+   50,
+   20000,
+   "nm (not micrometres or Angstrom)"
+  ],
+  "em_image_recording.avg_electron_dose_per_image": [
+   1,
+   500,
+   "e/A^2"
+  ],
+  "em_image_recording.avg_electron_dose_per_subtomogram": [
+   1,
+   1000,
+   "e/A^2"
+  ],
+  "em_3d_reconstruction.resolution": [
+   0.5,
+   100,
+   "Angstrom"
+  ],
+  "em_vitrification.humidity": [
+   0,
+   100,
+   "percent"
+  ],
+  "em_vitrification.chamber_temperature": [
+   250,
+   320,
+   "K (kelvin, not Celsius)"
+  ],
+  "em_buffer.ph": [
+   0,
+   14,
+   ""
+  ],
+  "em_imaging.tilt_angle_min": [
+   -90,
+   90,
+   "degrees"
+  ],
+  "em_imaging.tilt_angle_max": [
+   -90,
+   90,
+   "degrees"
+  ]
+ },
+ "cases": {
+  "spa_model": {
+   "label": "Single particle: map + atomic model",
+   "subtype": "single",
+   "coordinates": true,
+   "defaults": {
+    "em_experiment.aggregation_state": "PARTICLE",
+    "em_experiment.reconstruction_method": "SINGLE PARTICLE",
+    "em_3d_reconstruction.symmetry_type": "POINT"
+   },
+   "sections": [
+    "depositor",
+    "files",
+    "map",
+    "sample",
+    "specimen",
+    "imaging",
+    "recording",
+    "processing",
+    "fitting",
+    "software"
+   ]
+  },
+  "spa_map": {
+   "label": "Single particle: map only",
+   "subtype": "single",
+   "coordinates": false,
+   "defaults": {
+    "em_experiment.aggregation_state": "PARTICLE",
+    "em_experiment.reconstruction_method": "SINGLE PARTICLE",
+    "em_3d_reconstruction.symmetry_type": "POINT"
+   },
+   "sections": [
+    "depositor",
+    "files",
+    "map",
+    "sample",
+    "specimen",
+    "imaging",
+    "recording",
+    "processing",
+    "software"
+   ]
+  },
+  "helical": {
+   "label": "Helical reconstruction",
+   "subtype": "helical",
+   "coordinates": true,
+   "defaults": {
+    "em_experiment.aggregation_state": "FILAMENT",
+    "em_experiment.reconstruction_method": "HELICAL",
+    "em_3d_reconstruction.symmetry_type": "HELICAL"
+   },
+   "sections": [
+    "depositor",
+    "files",
+    "map",
+    "sample",
+    "specimen",
+    "imaging",
+    "recording",
+    "processing",
+    "fitting",
+    "software"
+   ]
+  },
+  "subtomo": {
+   "label": "Subtomogram averaging",
+   "subtype": "subtomogram",
+   "coordinates": false,
+   "defaults": {
+    "em_experiment.aggregation_state": "PARTICLE",
+    "em_experiment.reconstruction_method": "SUBTOMOGRAM AVERAGING",
+    "em_3d_reconstruction.symmetry_type": "POINT"
+   },
+   "sections": [
+    "depositor",
+    "files",
+    "map",
+    "sample",
+    "specimen",
+    "imaging",
+    "recording",
+    "processing",
+    "software"
+   ]
+  },
+  "tomo": {
+   "label": "Tomography (single tomogram)",
+   "subtype": "tomography",
+   "coordinates": false,
+   "defaults": {
+    "em_experiment.aggregation_state": "CELL",
+    "em_experiment.reconstruction_method": "TOMOGRAPHY"
+   },
+   "sections": [
+    "depositor",
+    "files",
+    "map",
+    "sample",
+    "specimen",
+    "imaging",
+    "recording",
+    "processing",
+    "software"
+   ]
+  }
+ },
+ "sections": [
+  {
+   "id": "depositor",
+   "label": "Depositor and access",
+   "help": "Contact for the deposition and the ORCID iDs that will have access.",
+   "fields": [
+    {
+     "item": "depositor.email",
+     "label": "Contact e-mail",
+     "type": "email",
+     "required": true
+    },
+    {
+     "item": "depositor.orcids",
+     "label": "ORCID iDs (comma-separated)",
+     "type": "orcids",
+     "required": true
+    },
+    {
+     "item": "depositor.country",
+     "label": "Country",
+     "type": "country",
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "label": "Files",
+   "help": "Pick files to read their headers locally (nothing is uploaded). Only names and header facts are kept.",
+   "fields": [
+    {
+     "item": "files.primary_map",
+     "label": "Primary map",
+     "type": "map",
+     "required": true
+    },
+    {
+     "item": "files.half_maps",
+     "label": "Half maps (2)",
+     "type": "maps",
+     "count": 2,
+     "required": [
+      "spa_model",
+      "spa_map",
+      "helical",
+      "subtomo"
+     ]
+    },
+    {
+     "item": "files.masks",
+     "label": "Mask(s)",
+     "type": "maps"
+    },
+    {
+     "item": "files.additional_maps",
+     "label": "Additional maps",
+     "type": "maps"
+    },
+    {
+     "item": "files.model",
+     "label": "Atomic model (mmCIF)",
+     "type": "file",
+     "accept": ".cif,.pdb",
+     "cases": [
+      "spa_model",
+      "helical"
+     ],
+     "required": true
+    },
+    {
+     "item": "files.image",
+     "label": "Entry image (PNG/JPEG)",
+     "type": "file",
+     "accept": "image/*",
+     "required": true
+    },
+    {
+     "item": "files.fsc_xml",
+     "label": "FSC curve (EMDB XML)",
+     "type": "file",
+     "accept": ".xml"
+    }
+   ]
+  },
+  {
+   "id": "map",
+   "label": "Primary map",
+   "fields": [
+    {
+     "item": "map.contour",
+     "label": "Recommended contour level",
+     "type": "float",
+     "required": true
+    },
+    {
+     "item": "map.voxel_size",
+     "label": "Voxel size (from header)",
+     "type": "readonly",
+     "units": "angstroms"
+    }
+   ]
+  },
+  {
+   "id": "sample",
+   "label": "Sample",
+   "help": "Top-level assembly only. Add components and macromolecule details in OneDep.",
+   "fields": [
+    {
+     "item": "em_entity_assembly.name",
+     "label": "Assembly name",
+     "required": true
+    },
+    {
+     "item": "em_entity_assembly.source",
+     "label": "Source",
+     "required": true
+    },
+    {
+     "item": "em_entity_assembly.type",
+     "label": "Type",
+     "suggest": [
+      "COMPLEX",
+      "CELL",
+      "ORGANELLE OR CELLULAR COMPONENT",
+      "TISSUE",
+      "VIRUS"
+     ]
+    },
+    {
+     "item": "em_entity_assembly.oligomeric_details",
+     "label": "Oligomeric state"
+    },
+    {
+     "item": "em_entity_assembly_naturalsource.organism",
+     "label": "Source organism"
+    },
+    {
+     "item": "em_entity_assembly_naturalsource.ncbi_tax_id",
+     "label": "NCBI taxonomy id"
+    },
+    {
+     "item": "em_entity_assembly_recombinant.organism",
+     "label": "Expression organism"
+    },
+    {
+     "item": "em_entity_assembly_molwt.value",
+     "label": "Molecular weight"
+    },
+    {
+     "item": "em_entity_assembly_molwt.units",
+     "label": "MW units",
+     "default": "MEGADALTONS"
+    },
+    {
+     "item": "em_entity_assembly_molwt.experimental_flag",
+     "label": "MW measured experimentally?",
+     "default": "NO"
+    }
+   ]
+  },
+  {
+   "id": "specimen",
+   "label": "Specimen preparation",
+   "fields": [
+    {
+     "item": "em_specimen.concentration",
+     "label": "Concentration"
+    },
+    {
+     "item": "em_specimen.vitrification_applied",
+     "label": "Vitrified?",
+     "default": "YES",
+     "required": true
+    },
+    {
+     "item": "em_specimen.staining_applied",
+     "label": "Stained?",
+     "default": "NO",
+     "required": true
+    },
+    {
+     "item": "em_specimen.embedding_applied",
+     "label": "Embedded?",
+     "default": "NO",
+     "required": true
+    },
+    {
+     "item": "em_buffer.ph",
+     "label": "Buffer pH",
+     "required": true
+    },
+    {
+     "item": "em_buffer.details",
+     "label": "Buffer details"
+    },
+    {
+     "item": "em_sample_support.grid_material",
+     "label": "Grid material"
+    },
+    {
+     "item": "em_sample_support.grid_mesh_size",
+     "label": "Grid mesh size"
+    },
+    {
+     "item": "em_sample_support.film_material",
+     "label": "Support film"
+    },
+    {
+     "item": "em_sample_support.details",
+     "label": "Grid details (model, hole size...)"
+    },
+    {
+     "item": "em_vitrification.cryogen_name",
+     "label": "Cryogen",
+     "required": true
+    },
+    {
+     "item": "em_vitrification.instrument",
+     "label": "Plunger"
+    },
+    {
+     "item": "em_vitrification.humidity",
+     "label": "Humidity (%)"
+    },
+    {
+     "item": "em_vitrification.chamber_temperature",
+     "label": "Chamber temperature"
+    },
+    {
+     "item": "em_vitrification.details",
+     "label": "Blotting details"
+    }
+   ]
+  },
+  {
+   "id": "imaging",
+   "label": "Microscopy",
+   "fields": [
+    {
+     "item": "em_imaging.microscope_model",
+     "label": "Microscope",
+     "required": true
+    },
+    {
+     "item": "em_imaging.electron_source",
+     "label": "Electron source",
+     "required": true,
+     "default": "FIELD EMISSION GUN",
+     "suggest": [
+      "FIELD EMISSION GUN",
+      "LAB6",
+      "TUNGSTEN HAIRPIN",
+      "COLD FIELD EMISSION GUN",
+      "OTHER"
+     ]
+    },
+    {
+     "item": "em_imaging.accelerating_voltage",
+     "label": "Accelerating voltage",
+     "required": true
+    },
+    {
+     "item": "em_imaging.illumination_mode",
+     "label": "Illumination mode",
+     "required": true,
+     "default": "FLOOD BEAM"
+    },
+    {
+     "item": "em_imaging.mode",
+     "label": "Imaging mode",
+     "required": true,
+     "default": "BRIGHT FIELD"
+    },
+    {
+     "item": "em_imaging.nominal_cs",
+     "label": "Spherical aberration (Cs)"
+    },
+    {
+     "item": "em_imaging.nominal_defocus_min",
+     "label": "Nominal defocus min",
+     "required": true
+    },
+    {
+     "item": "em_imaging.nominal_defocus_max",
+     "label": "Nominal defocus max",
+     "required": true
+    },
+    {
+     "item": "em_imaging.nominal_magnification",
+     "label": "Nominal magnification"
+    },
+    {
+     "item": "em_imaging.calibrated_magnification",
+     "label": "Calibrated magnification"
+    },
+    {
+     "item": "em_imaging.specimen_holder_model",
+     "label": "Specimen holder"
+    },
+    {
+     "item": "em_imaging.cryogen",
+     "label": "Holder cryogen",
+     "default": "NITROGEN"
+    },
+    {
+     "item": "em_imaging.alignment_procedure",
+     "label": "Alignment procedure"
+    },
+    {
+     "item": "em_imaging.c2_aperture_diameter",
+     "label": "C2 aperture"
+    },
+    {
+     "item": "em_imaging.tilt_angle_min",
+     "label": "Tilt angle min",
+     "cases": [
+      "subtomo",
+      "tomo"
+     ],
+     "required": true
+    },
+    {
+     "item": "em_imaging.tilt_angle_max",
+     "label": "Tilt angle max",
+     "cases": [
+      "subtomo",
+      "tomo"
+     ],
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": "recording",
+   "label": "Image recording",
+   "fields": [
+    {
+     "item": "em_image_recording.film_or_detector_model",
+     "label": "Detector",
+     "required": true,
+     "suggest": [
+      "GATAN K2 SUMMIT (4k x 4k)",
+      "GATAN K3 (6k x 4k)",
+      "GATAN K3 BIOQUANTUM (6k x 4k)",
+      "FEI FALCON III (4k x 4k)",
+      "FEI FALCON IV (4k x 4k)",
+      "TFS FALCON 4i (4k x 4k)",
+      "DIRECT ELECTRON APOLLO (4k x 4k)",
+      "DIRECT ELECTRON DE-64 (8k x 8k)"
+     ]
+    },
+    {
+     "item": "em_image_recording.detector_mode",
+     "label": "Detector mode"
+    },
+    {
+     "item": "em_image_recording.avg_electron_dose_per_image",
+     "label": "Total dose per image",
+     "required": [
+      "spa_model",
+      "spa_map",
+      "helical",
+      "tomo"
+     ]
+    },
+    {
+     "item": "em_image_recording.avg_electron_dose_per_subtomogram",
+     "label": "Total dose per subtomogram",
+     "cases": [
+      "subtomo"
+     ],
+     "required": true
+    },
+    {
+     "item": "em_image_recording.num_grids_imaged",
+     "label": "Grids imaged"
+    },
+    {
+     "item": "em_image_recording.num_real_images",
+     "label": "Images (movies) collected"
+    },
+    {
+     "item": "em_image_recording.average_exposure_time",
+     "label": "Exposure time"
+    }
+   ]
+  },
+  {
+   "id": "processing",
+   "label": "Image processing and reconstruction",
+   "fields": [
+    {
+     "item": "em_ctf_correction.type",
+     "label": "CTF correction",
+     "default": "PHASE FLIPPING AND AMPLITUDE CORRECTION",
+     "suggest": [
+      "PHASE FLIPPING AND AMPLITUDE CORRECTION",
+      "PHASE FLIPPING ONLY",
+      "NONE"
+     ]
+    },
+    {
+     "item": "em_particle_selection.num_particles_selected",
+     "label": "Particles picked",
+     "cases": [
+      "spa_model",
+      "spa_map",
+      "helical",
+      "subtomo"
+     ]
+    },
+    {
+     "item": "em_3d_reconstruction.num_particles",
+     "label": "Particles in final map",
+     "cases": [
+      "spa_model",
+      "spa_map",
+      "helical",
+      "subtomo"
+     ],
+     "required": true
+    },
+    {
+     "item": "em_3d_reconstruction.resolution",
+     "label": "Resolution",
+     "required": true
+    },
+    {
+     "item": "em_3d_reconstruction.resolution_method",
+     "label": "Resolution method",
+     "required": true,
+     "default": "FSC 0.143 CUT-OFF",
+     "suggest": [
+      "FSC 0.143 CUT-OFF",
+      "FSC 0.5 CUT-OFF",
+      "FSC 1/2 BIT CUT-OFF",
+      "FSC 3 SIGMA CUT-OFF",
+      "DIFFRACTION PATTERN/LAYERLINES",
+      "OTHER"
+     ]
+    },
+    {
+     "item": "em_3d_reconstruction.symmetry_type",
+     "label": "Symmetry type",
+     "required": true
+    },
+    {
+     "item": "em_3d_reconstruction.algorithm",
+     "label": "Algorithm",
+     "suggest": [
+      "FOURIER SPACE",
+      "BACK PROJECTION",
+      "SIMULTANEOUS ITERATIVE (SIRT)",
+      "ALGEBRAIC (ARTS)",
+      "EXACT BACK PROJECTION",
+      "OTHER"
+     ]
+    },
+    {
+     "item": "em_single_particle_entity.point_symmetry",
+     "label": "Point symmetry (C1, D7, O, I...)",
+     "cases": [
+      "spa_model",
+      "spa_map",
+      "subtomo"
+     ],
+     "required": true
+    },
+    {
+     "item": "em_helical_entity.axial_symmetry",
+     "label": "Helical axial symmetry (C1, C2...)",
+     "cases": [
+      "helical"
+     ],
+     "required": true
+    },
+    {
+     "item": "em_helical_entity.angular_rotation_per_subunit",
+     "label": "Twist",
+     "cases": [
+      "helical"
+     ],
+     "required": true
+    },
+    {
+     "item": "em_helical_entity.axial_rise_per_subunit",
+     "label": "Rise",
+     "cases": [
+      "helical"
+     ],
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": "fitting",
+   "label": "Model fitting",
+   "fields": [
+    {
+     "item": "em_3d_fitting.ref_protocol",
+     "label": "Refinement protocol",
+     "required": true
+    },
+    {
+     "item": "em_3d_fitting.ref_space",
+     "label": "Refinement space",
+     "default": "REAL",
+     "required": true
+    },
+    {
+     "item": "em_3d_fitting.target_criteria",
+     "label": "Target criteria",
+     "suggest": [
+      "Correlation coefficient",
+      "Cross-correlation coefficient"
+     ]
+    },
+    {
+     "item": "em_3d_fitting.overall_b_value",
+     "label": "Overall B value"
+    }
+   ]
+  },
+  {
+   "id": "software",
+   "label": "Software",
+   "help": "One row per program and task. The category decides which step it is linked to.",
+   "fields": [
+    {
+     "item": "em_software",
+     "label": "Programs used",
+     "type": "software",
+     "suggest_names": [
+      "EPU",
+      "SerialEM",
+      "Tomo5",
+      "RELION",
+      "cryoSPARC",
+      "MotionCor2",
+      "CTFFIND",
+      "Gctf",
+      "crYOLO",
+      "Topaz",
+      "Warp",
+      "M",
+      "IMOD",
+      "AreTomo",
+      "Dynamo",
+      "UCSF ChimeraX",
+      "Coot",
+      "PHENIX",
+      "ISOLDE",
+      "REFMAC",
+      "ModelAngelo"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,403 @@
+import { applyDefaults, caseFields, fromSpec, isEmpty, isRequired, newState, SPEC_FORMAT, toSpec } from "./model.js";
+import { checkField, fmtVoxel, gridIssues } from "./validate.js";
+import { harvestFile, readMrcHeader } from "./harvest.js";
+import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
+
+const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
+const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
+  kelvins: "K", degrees: "°", microns: "µm", seconds: "s", mg_per_ml: "mg/mL" };
+const PROFILE_SECTIONS = { facility: ["specimen"], instrument: ["imaging", "recording"], lab: ["depositor", "sample", "specimen", "software"], person: ["depositor"] };
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "html") el.innerHTML = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+};
+
+let data, state;
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const save = () => { state.updated = Date.now(); store(KEY.current, state); };
+
+// ---- boot -------------------------------------------------------------------------------
+async function boot() {
+  const get = (f) => fetch(`data/${f}`).then((r) => { if (!r.ok) throw new Error(`data/${f}: ${r.status}`); return r.json(); });
+  const [sections, items, links, countries] = await Promise.all([get("sections.json"), get("items.json"), get("links.json"), get("countries.json").catch(() => [])]);
+  data = { sections, items: items.items, dictVersion: items.dictionary_version, links, countries };
+  state = load(KEY.current, null);
+  if (!state || !data.sections.cases[state.case]) state = newState(data, "spa_model");
+  $("#dict-version").textContent = `PDBx/mmCIF dictionary ${data.dictVersion}`;
+  const sel = $("#case-select");
+  for (const [id, c] of Object.entries(data.sections.cases)) sel.append(h("option", { value: id }, c.label));
+  sel.addEventListener("change", () => { state.case = sel.value; applyDefaults(state, data); save(); render(); });
+  $("#draft-name").addEventListener("input", (e) => { state.name = e.target.value; save(); });
+  $("#btn-review").addEventListener("click", openReview);
+  $("#btn-drafts").addEventListener("click", openDrafts);
+  $("#btn-profiles").addEventListener("click", openProfiles);
+  $("#btn-import").addEventListener("click", () => $("#import-input").click());
+  $("#import-input").addEventListener("change", (e) => { handleFiles([...e.target.files]); e.target.value = ""; });
+  setupDrop();
+  render();
+  window.__emdbPredep = { get state() { return state; }, data, toSpec: () => toSpec(state, data), toMmcif: () => toMmcif(toSpec(state, data), data.links) };
+}
+
+// ---- rendering ----------------------------------------------------------------------------
+function render() {
+  $("#case-select").value = state.case;
+  $("#draft-name").value = state.name || "";
+  const caseDef = data.sections.cases[state.case];
+  const fields = caseFields(data, state.case);
+  const container = $("#sections");
+  container.replaceChildren();
+  for (const sec of data.sections.sections.filter((s) => caseDef.sections.includes(s.id))) {
+    const secFields = fields.filter((f) => f.section === sec.id);
+    const body = sec.id === "software" ? renderSoftware(secFields[0]) : h("div", { class: "grid" }, secFields.map(renderField));
+    container.append(h("section", { class: "section", id: `sec-${sec.id}` },
+      h("h2", {}, sec.label, h("span", { class: "badge", id: `badge-${sec.id}` })),
+      sec.help ? h("p", { class: "help" }, sec.help) : null,
+      sec.id === "files" ? h("div", { class: "facts", id: "grid-issues" }) : null,
+      body));
+  }
+  refresh();
+}
+
+function refresh() {
+  const caseDef = data.sections.cases[state.case];
+  const fields = caseFields(data, state.case);
+  const nav = $("#nav");
+  nav.replaceChildren();
+  for (const sec of data.sections.sections.filter((s) => caseDef.sections.includes(s.id))) {
+    let req = 0, done = 0, errs = 0;
+    for (const f of fields.filter((x) => x.section === sec.id)) {
+      const r = checkField(f, f.type === "software" ? null : state.values[f.item], state, data);
+      if (isRequired(f, state.case)) { req++; if (r.level !== "missing") done++; }
+      if (r.level === "error") errs++;
+      updateFieldMsg(f, r);
+    }
+    const cls = errs ? "err" : done === req ? "done" : "todo";
+    const text = errs ? `${errs} error${errs > 1 ? "s" : ""}` : req ? `${done}/${req}` : "optional";
+    const badge = $(`#badge-${sec.id}`);
+    if (badge) { badge.className = `badge ${cls}`; badge.textContent = text; }
+    nav.append(h("a", { href: `#sec-${sec.id}` }, sec.label, h("span", { class: `badge ${cls}` }, text)));
+  }
+  const gi = $("#grid-issues");
+  if (gi) { const issues = gridIssues(state); gi.replaceChildren(...issues.map((i) => h("div", { class: "bad" }, "⚠ " + i))); }
+}
+
+function updateFieldMsg(f, r) {
+  const wrap = document.querySelector(`[data-item="${CSS.escape(f.item)}"]`);
+  if (!wrap) return;
+  wrap.classList.toggle("missing", r.level === "missing");
+  wrap.classList.toggle("has-error", r.level === "error");
+  const msg = $(".msg", wrap);
+  msg.className = `msg ${r.level === "missing" ? "warning" : r.level || ""}`;
+  msg.textContent = r.level === "missing" ? "" : r.msg || "";
+  const src = $(".src", wrap);
+  const p = state.provenance[f.item];
+  src.replaceChildren(...(p && !isEmpty(state.values[f.item]) && p.source !== "manual" ? ["from ", h("b", {}, p.source)] : []));
+}
+
+function setValue(item, value, source = "manual") {
+  if (isEmpty(value)) { delete state.values[item]; delete state.provenance[item]; }
+  else { state.values[item] = value; state.provenance[item] = { source }; }
+  save(); refresh();
+}
+
+function renderField(f) {
+  const d = data.items[f.item] || {};
+  const units = UNITS[d.units] || f.units && UNITS[f.units] || "";
+  const value = state.values[f.item];
+  let input;
+  const listId = `dl-${f.item.replace(/\W/g, "_")}`;
+  const onText = (e) => setValue(f.item, e.target.value.trim());
+  switch (f.type) {
+    case "orcids":
+      input = h("input", { value: (value || []).join(", "), placeholder: "0000-0000-0000-0000", onchange: (e) => setValue(f.item, e.target.value.split(/[,\s]+/).filter(Boolean)) });
+      break;
+    case "country":
+      input = h("input", { value: value || "", list: "dl-countries", onchange: onText });
+      if (!$("#dl-countries")) document.body.append(h("datalist", { id: "dl-countries" }, data.countries.map((c) => h("option", { value: c }))));
+      break;
+    case "map": case "maps": case "file":
+      return renderFileField(f);
+    case "readonly": {
+      const hd = state.headers["files.primary_map"]?.[0];
+      input = h("input", { value: hd?.voxel ? fmtVoxel(hd.voxel) : "", readonly: true, placeholder: "pick the primary map under Files" });
+      break;
+    }
+    default:
+      if (d.enum?.length && d.enum.length <= 12) {
+        input = h("select", { onchange: onText }, h("option", { value: "" }, "—"), d.enum.map((e) => h("option", { value: e, selected: String(value).toUpperCase() === e.toUpperCase() }, e)));
+        if (value && !d.enum.map((e) => e.toUpperCase()).includes(String(value).toUpperCase())) input.append(h("option", { value, selected: true }, value));
+      } else {
+        const opts = d.enum?.length ? d.enum : f.suggest;
+        input = h("input", { value: value ?? "", list: opts ? listId : null, type: f.type === "email" ? "email" : "text",
+          inputmode: ["float", "int", "positive_int"].includes(d.type) || f.type === "float" ? "decimal" : null, onchange: onText });
+        if (opts) input = h("div", { class: "row" }, input, h("datalist", { id: listId }, opts.map((o) => h("option", { value: o }))));
+      }
+  }
+  return h("div", { class: "field", "data-item": f.item },
+    h("label", {}, f.label, isRequired(f, state.case) ? h("span", { class: "req", title: "usually required" }, "*") : null, h("code", { title: "mmCIF item / spec key" }, f.item)),
+    h("div", { class: "row" }, input, units ? h("span", { class: "unit" }, units) : null),
+    h("div", { class: "msg" }), h("div", { class: "src" }));
+}
+
+function renderFileField(f) {
+  const multiple = f.type === "maps";
+  const isMap = f.type !== "file";
+  const names = [].concat(state.values[f.item] || []);
+  const headers = state.headers[f.item] || [];
+  const facts = h("div", { class: "facts" });
+  const showFacts = () => facts.replaceChildren(...names.map((n, i) => {
+    const hd = headers.find((x) => x.name === n) || headers[i];
+    if (!isMap || !hd || hd.name !== n) return h("div", {}, `• ${n}`);
+    if (hd.error) return h("div", { class: "bad" }, `• ${n}: ${hd.error}`);
+    return h("div", { class: hd.ok ? "" : "bad" }, `• ${n}: ${hd.dims.join("×")} voxels, ${fmtVoxel(hd.voxel)}, mode ${hd.mode}` +
+      (hd.mode !== 2 ? " (mode 2 / float32 recommended)" : "") + (hd.axis.join() !== "1,2,3" ? `, axis order ${hd.axis}` : "") + (hd.ok ? "" : " — header looks invalid"));
+  }));
+  showFacts();
+  const input = h("input", { type: "file", multiple: multiple || null, accept: f.accept || (isMap ? ".mrc,.map,.ccp4,.gz" : null),
+    onchange: async (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      if (isMap) state.headers[f.item] = await Promise.all(files.map((fl) => readMrcHeader(fl).catch((err) => ({ name: fl.name, error: String(err) }))));
+      const vals = files.map((fl) => fl.name);
+      setValue(f.item, multiple ? vals : vals[0], "file picker");
+      if (f.item === "files.primary_map") render(); else { names.splice(0, names.length, ...vals); headers.splice(0, headers.length, ...(state.headers[f.item] || [])); showFacts(); }
+    } });
+  return h("div", { class: "field", "data-item": f.item },
+    h("label", {}, f.label, isRequired(f, state.case) ? h("span", { class: "req" }, "*") : null),
+    input,
+    names.length ? h("div", { class: "row" }, h("button", { class: "link small", type: "button", onclick: () => { delete state.headers[f.item]; setValue(f.item, null); render(); } }, "clear")) : null,
+    facts, h("div", { class: "msg" }), h("div", { class: "src" }));
+}
+
+function renderSoftware(f) {
+  const cats = data.items["em_software.category"].enum;
+  const listId = "dl-software";
+  const table = h("table", { class: "sw" }, h("tr", {}, h("th", {}, "Program"), h("th", {}, "Version"), h("th", {}, "Used for"), h("th", {})));
+  const rowEl = (r, i) => h("tr", {},
+    h("td", {}, h("input", { value: r.name || "", list: listId, onchange: (e) => { r.name = e.target.value.trim(); save(); refresh(); } })),
+    h("td", {}, h("input", { value: r.version || "", onchange: (e) => { r.version = e.target.value.trim(); save(); } })),
+    h("td", {}, h("select", { onchange: (e) => { r.category = e.target.value; save(); refresh(); } }, h("option", { value: "" }, "—"),
+      cats.map((c) => h("option", { value: c, selected: (r.category || "").toUpperCase() === c }, c)))),
+    h("td", {}, h("button", { class: "small", type: "button", onclick: () => { state.software.splice(i, 1); save(); render(); } }, "✕")));
+  state.software.forEach((r, i) => table.append(rowEl(r, i)));
+  return h("div", { class: "field", "data-item": f.item },
+    table, h("datalist", { id: listId }, (f.suggest_names || []).map((n) => h("option", { value: n }))),
+    h("div", {}, h("button", { type: "button", onclick: () => { state.software.push({}); save(); render(); } }, "+ Add program")),
+    h("div", { class: "msg" }), h("div", { class: "src" }));
+}
+
+// ---- dropping / importing files -----------------------------------------------------------
+function setupDrop() {
+  const dz = $("#dropzone");
+  dz.addEventListener("click", (e) => { if (e.target === dz || e.target.tagName === "STRONG" || e.target.tagName === "SPAN") $("#drop-input").click(); });
+  $("#drop-input").addEventListener("change", (e) => { handleFiles([...e.target.files]); e.target.value = ""; });
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("over"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+  dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("over"); handleFiles([...e.dataTransfer.files]); });
+}
+
+function log(...parts) { $("#drop-log").prepend(h("div", {}, ...parts)); }
+
+async function handleFiles(files) {
+  for (const file of files) {
+    try {
+      const n = file.name.toLowerCase();
+      if (n.endsWith(".json")) { importJson(JSON.parse(await file.text()), file.name); continue; }
+      if (/\.(mrc|map|ccp4)(\.gz)?$/.test(n)) {
+        const hd = await readMrcHeader(file);
+        log(`${file.name}: ${hd.error || `${hd.dims.join("×")}, ${fmtVoxel(hd.voxel)}, mode ${hd.mode}`} — assign it under Files`);
+        continue;
+      }
+      const res = await harvestFile(file, data);
+      if (!res) { log(`${file.name}: no harvester for this file`); continue; }
+      applyHarvest(res, file.name);
+    } catch (err) { log(`${file.name}: ${err.message || err}`); }
+  }
+}
+
+function applyHarvest(res, fileName) {
+  const source = `${fileName}`;
+  let filled = 0;
+  const conflicts = [];
+  for (const [item, v] of Object.entries(res.values)) {
+    const cur = state.values[item];
+    if (replaceable(item, !!res.weak)) { state.values[item] = v; state.provenance[item] = { source, harvester: res.label, ...(res.weak ? { weak: true } : {}) }; filled++; }
+    else if (JSON.stringify(cur).toUpperCase() !== JSON.stringify(v).toUpperCase()) conflicts.push([item, cur, v]);
+  }
+  const sw = mergeSoftware(res.software || []);
+  save(); render();
+  log(h("b", {}, fileName), ` (${res.label}): filled ${filled} field${filled === 1 ? "" : "s"}` + (sw ? `, ${sw} program${sw > 1 ? "s" : ""}` : "") + (res.notes?.length ? ` · ${res.notes.join(" · ")}` : ""));
+  for (const [item, cur, v] of conflicts) {
+    const btn = h("button", { class: "small", type: "button", onclick: () => { setValue(item, v, source); btn.replaceWith(" ✓ used"); render(); } }, "use file value");
+    log(`  ↳ kept ${item} = ${JSON.stringify(cur)}; file says ${JSON.stringify(v)} `, btn);
+  }
+}
+
+/** Empty, default and weak (old-entry) values may be replaced; a weak source never replaces a firm one. */
+function replaceable(item, incomingWeak = false) {
+  if (isEmpty(state.values[item])) return true;
+  const p = state.provenance[item];
+  if (!p || p.source === "manual" || p.source === "file picker") return false;
+  return p.source === "default" || (p.weak && !incomingWeak);
+}
+
+function mergeSoftware(rows) {
+  let added = 0;
+  for (const r of rows) {
+    const key = (x) => `${(x.name || "").toUpperCase()}|${(x.category || "").toUpperCase()}`;
+    const ex = state.software.find((s) => key(s) === key(r));
+    if (ex) { for (const [k, v] of Object.entries(r)) if (!ex[k]) ex[k] = v; }
+    else { state.software.push({ ...r }); added++; }
+  }
+  return added;
+}
+
+function importJson(doc, name) {
+  if (doc.scopes) {
+    const incoming = profilesFromKb(doc);
+    const profiles = load(KEY.profiles, []).filter((p) => !incoming.some((q) => q.scope === p.scope));
+    store(KEY.profiles, [...profiles, ...incoming]);
+    log(`${name}: imported ${incoming.length} profile(s): ${incoming.map((p) => p.scope).join(", ")}`);
+    return;
+  }
+  if (doc.format === SPEC_FORMAT || doc.em || doc.files) {
+    state = fromSpec(doc, data); save(); render();
+    log(`${name}: loaded as the current deposition`);
+    return;
+  }
+  log(`${name}: not a deposition spec or profile file`);
+}
+
+// ---- dialogs ------------------------------------------------------------------------------
+function dialog(title, ...body) {
+  const dlg = $("#dialog");
+  $("#dialog-body").replaceChildren(
+    h("div", { class: "dlg-head" }, h("h3", {}, title), h("button", { type: "button", onclick: () => dlg.close() }, "Close")),
+    h("div", { class: "dlg-body" }, ...body));
+  if (!dlg.open) dlg.showModal();
+}
+
+function openReview() {
+  const spec = toSpec(state, data);
+  const fields = caseFields(data, state.case);
+  const missing = [], problems = [];
+  for (const f of fields) {
+    const r = checkField(f, f.type === "software" ? null : state.values[f.item], state, data);
+    if (r.level === "missing") missing.push(f.label);
+    else if (r.level === "error" || r.level === "warning") problems.push(`${f.label}: ${r.msg}`);
+  }
+  problems.push(...gridIssues(state));
+  const base = (state.name || "deposition").replace(/[^\w.-]+/g, "_");
+  const copyBtn = (text) => h("button", { class: "small copy", type: "button", onclick: (e) => { navigator.clipboard.writeText(String(text)); e.target.textContent = "copied"; } }, "copy");
+  const caseDef = data.sections.cases[state.case];
+  const crib = [];
+  for (const sec of data.sections.sections.filter((s) => caseDef.sections.includes(s.id))) {
+    const rows = [];
+    for (const f of fields.filter((x) => x.section === sec.id)) {
+      if (f.type === "software") {
+        for (const r of state.software.filter((x) => x.name)) rows.push(h("tr", {}, h("td", {}, r.category || "software"), h("td", {}, `${r.name} ${r.version || ""}`), h("td", {}, copyBtn(r.name))));
+        continue;
+      }
+      let v = state.values[f.item];
+      if (f.type === "readonly") { const hd = state.headers["files.primary_map"]?.[0]; v = hd?.voxel ? fmtVoxel(hd.voxel) : null; }
+      if (isEmpty(v)) continue;
+      const text = Array.isArray(v) ? v.join(", ") : v;
+      const units = UNITS[data.items[f.item]?.units] || "";
+      rows.push(h("tr", {}, h("td", {}, f.label), h("td", {}, `${text}${units ? " " + units : ""}`, state.provenance[f.item]?.source && state.provenance[f.item].source !== "manual" ? h("div", { class: "src" }, `from ${state.provenance[f.item].source}`) : null), h("td", {}, copyBtn(text))));
+    }
+    if (rows.length) crib.push(h("h4", {}, sec.label), h("table", { class: "crib" }, rows));
+  }
+  dialog(`Review: ${caseDef.label}`,
+    h("div", { class: "actions" },
+      h("button", { class: "primary", type: "button", onclick: () => download(`${base}.json`, JSON.stringify(spec, null, 2)) }, "Download deposition.json"),
+      h("button", { type: "button", onclick: () => download(`${base}_metadata.cif`, toMmcif(spec, data.links, base), "chemical/x-mmcif") }, "Download metadata mmCIF"),
+      h("button", { type: "button", onclick: () => window.print() }, "Print crib sheet")),
+    h("p", { class: "help" },
+      "deposition.json works with the emdb-predep CLI (", h("code", {}, "metadata validate"), ", ", h("code", {}, "metadata to-cif"), ", ", h("code", {}, "deposit plan"),
+      "). The metadata mmCIF holds the em_* categories: upload it to OneDep for map-only entries or merge it into your model with pdb_extract or ",
+      h("code", {}, "emdb-predep metadata to-cif"), ". Or keep this sheet open and copy values into the OneDep pages."),
+    missing.length ? h("p", { class: "msg warning" }, `Still missing (${missing.length}): ${missing.join(", ")}`) : h("p", { class: "msg" }, "All usually-required fields are filled."),
+    problems.length ? h("div", {}, problems.map((p) => h("div", { class: "msg error" }, "⚠ " + p))) : null,
+    ...crib);
+}
+
+function openDrafts() {
+  const drafts = load(KEY.drafts, {});
+  const list = h("div", { class: "list" }, Object.entries(drafts).sort((a, b) => b[1].updated - a[1].updated).map(([name, d]) =>
+    h("div", { class: "item" }, h("span", {}, h("b", {}, name), ` · ${data.sections.cases[d.case]?.label || d.case} · ${new Date(d.updated).toLocaleString()}`),
+      h("span", {}, h("button", { type: "button", onclick: () => { state = structuredClone(d); save(); render(); $("#dialog").close(); } }, "Open"), " ",
+        h("button", { type: "button", onclick: () => { delete drafts[name]; store(KEY.drafts, drafts); openDrafts(); } }, "Delete")))));
+  dialog("Drafts (stored in this browser)",
+    h("div", { class: "actions" },
+      h("button", { class: "primary", type: "button", onclick: () => {
+        const name = state.name || prompt("Name this draft") || "";
+        if (!name) return;
+        state.name = name; drafts[name] = structuredClone(state); store(KEY.drafts, drafts); save(); render(); openDrafts();
+      } }, "Save current draft"),
+      h("button", { type: "button", onclick: () => { if (confirm("Start a new, empty deposition? Unsaved changes to the current one are lost.")) { state = newState(data, state.case); save(); render(); $("#dialog").close(); } } }, "New deposition"),
+      h("button", { type: "button", onclick: () => download(`${(state.name || "deposition").replace(/[^\w.-]+/g, "_")}.json`, JSON.stringify(toSpec(state, data), null, 2)) }, "Export current as JSON")),
+    Object.keys(drafts).length ? list : h("p", { class: "help" }, "No saved drafts yet."));
+}
+
+function openProfiles() {
+  const profiles = load(KEY.profiles, []);
+  const caseDef = data.sections.cases[state.case];
+  const overwrite = h("input", { type: "checkbox" });
+  const list = h("div", { class: "list" }, profiles.map((p, i) =>
+    h("div", { class: "item" }, h("span", {}, h("b", {}, p.scope), ` · ${Object.keys(p.values).length} fields${p.software?.length ? `, ${p.software.length} programs` : ""}`),
+      h("span", {}, h("button", { type: "button", onclick: () => { applyProfile(p, overwrite.checked); $("#dialog").close(); } }, "Apply"), " ",
+        h("button", { type: "button", onclick: () => { profiles.splice(i, 1); store(KEY.profiles, profiles); openProfiles(); } }, "Delete")))));
+  const kind = h("select", {}, Object.keys(PROFILE_SECTIONS).map((k) => h("option", { value: k }, k)));
+  const name = h("input", { placeholder: "e.g. krios-1, smith-lab" });
+  const checks = h("div", { class: "checks" });
+  const drawChecks = () => checks.replaceChildren(...data.sections.sections.filter((s) => s.id !== "files" && s.id !== "map" && caseDef.sections.includes(s.id)).map((s) =>
+    h("label", {}, h("input", { type: "checkbox", value: s.id, checked: PROFILE_SECTIONS[kind.value].includes(s.id) }), s.label)));
+  kind.addEventListener("change", drawChecks);
+  drawChecks();
+  dialog("Profiles: reusable facility / instrument / lab values",
+    h("p", { class: "help" }, "Profiles fill empty fields in any deposition. Export them to share with colleagues or to load into the emdb-predep knowledge base (",
+      h("code", {}, "emdb-predep kb ingest profiles.json"), ")."),
+    h("label", {}, overwrite, " Overwrite fields that already have values when applying"),
+    profiles.length ? list : h("p", { class: "help" }, "No profiles yet."),
+    h("h4", {}, "Save a profile from the current deposition"),
+    h("div", { class: "actions" }, kind, name, h("button", { class: "primary", type: "button", onclick: () => {
+      if (!name.value.trim()) { name.focus(); return; }
+      const secs = [...checks.querySelectorAll("input:checked")].map((c) => c.value);
+      const fields = caseFields(data, state.case).filter((f) => secs.includes(f.section) && f.type !== "software");
+      const values = Object.fromEntries(fields.filter((f) => !isEmpty(state.values[f.item])).map((f) => [f.item, state.values[f.item]]));
+      const scope = `${kind.value}:${name.value.trim().replace(/\s+/g, "-")}`;
+      const p = { scope, parents: [], values, software: secs.includes("software") ? structuredClone(state.software.filter((s) => s.name)) : [] };
+      store(KEY.profiles, [...profiles.filter((x) => x.scope !== scope), p]);
+      openProfiles();
+    } }, "Save profile")),
+    checks,
+    h("h4", {}, "Share"),
+    h("div", { class: "actions" },
+      h("button", { type: "button", onclick: () => download("profiles.json", JSON.stringify(profilesToKb(profiles), null, 2)) }, "Export all profiles"),
+      h("button", { type: "button", onclick: () => $("#import-input").click() }, "Import profiles…")));
+}
+
+function applyProfile(p, overwrite) {
+  let n = 0;
+  for (const [item, v] of Object.entries(p.values)) {
+    if (overwrite || replaceable(item)) { state.values[item] = structuredClone(v); state.provenance[item] = { source: p.scope }; n++; }
+  }
+  const sw = mergeSoftware(p.software || []);
+  save(); render();
+  log(h("b", {}, p.scope), `: applied ${n} field${n === 1 ? "" : "s"}${sw ? `, ${sw} program(s)` : ""}`);
+}
+
+boot().catch((err) => {
+  document.body.prepend(h("div", { class: "section msg error" }, `Could not start: ${err.message}. Serve this folder over http (e.g. python -m http.server) rather than opening the file directly.`));
+});

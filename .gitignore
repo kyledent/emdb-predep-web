@@ -1,0 +1,12 @@
+# never commit experimental data or exports
+*.mrc
+*.map
+*.ccp4
+*.mrcs
+*.cif
+*.pdb
+*.star
+*.gz
+deposition*.json
+*_metadata.cif
+.DS_Store
