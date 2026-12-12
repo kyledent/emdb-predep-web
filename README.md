@@ -28,6 +28,11 @@ organisms (see below).
   - via the API, and the fallbacks if OneDep doesn't accept the file.
   The text lives in `js/help.js`. Keep it in step with
   `emdb-predep-dev/docs/onedep-metadata-routes.md`.
+- **Desktop app:** the same page runs inside `emdb-predep-desktop` (Electron).
+  There, `js/desktop.js` adds a *Desktop tools* panel to Review & export,
+  which can run the Python checks, save the merged model mmCIF, and deposit,
+  or rehearse against the local mock. In a normal browser that module does
+  nothing.
 - **Organisms via NCBI Taxonomy.** The Sample section has two tabs:
   - *Source organism*, and *Expression system*, which applies only to
     recombinant or multiple-source samples.

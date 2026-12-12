@@ -4,6 +4,7 @@ import { checkField, fmtVoxel, gridIssues } from "./validate.js";
 import { harvestFile, readMrcHeader } from "./harvest.js";
 import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
 import { helpContent } from "./help.js";
+import { desktop, desktopPanel, rememberPaths } from "./desktop.js";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -216,6 +217,7 @@ function renderFileField(f) {
     onchange: async (e) => {
       const files = [...e.target.files];
       if (!files.length) return;
+      rememberPaths(state, files);
       if (isMap) state.headers[f.item] = await Promise.all(files.map((fl) => readMrcHeader(fl).catch((err) => ({ name: fl.name, error: String(err) }))));
       const vals = files.map((fl) => fl.name);
       setValue(f.item, multiple ? vals : vals[0], "file picker");
@@ -381,6 +383,7 @@ function setupDrop() {
 function log(...parts) { $("#drop-log").prepend(h("div", {}, ...parts)); }
 
 async function handleFiles(files) {
+  rememberPaths(state, files);
   for (const file of files) {
     try {
       const n = file.name.toLowerCase();
@@ -503,6 +506,7 @@ function openReview() {
       "merge it into your model (", h("code", {}, "emdb-predep metadata to-cif"), " or pdb_extract) and upload that; for map-only entries, upload it as the metadata file ",
       "(not yet confirmed on a OneDep site). Or copy values from this sheet into the OneDep pages. ",
       h("button", { class: "small", type: "button", onclick: () => openHelp() }, "How to use these files")),
+    desktop ? desktopPanel(h, { spec, state, onState: save }) : null,
     unconfirmedFields().length ? h("div", { class: "unconfirmed-box" },
       h("p", { class: "msg warning" }, `Assumed defaults, left out of the exports until confirmed (${unconfirmedFields().length}):`),
       h("ul", {}, unconfirmedFields().map((f) => h("li", {}, `${f.label}: ${state.values[f.item]}`))),
