@@ -11,6 +11,7 @@
     "em_sample_support": {"specimen_id": "1"},
     "em_vitrification": {"specimen_id": "1"},
     "em_imaging": {"specimen_id": "1"},
+    "em_imaging_optics": {"imaging_id": "1"},
     "em_image_recording": {"imaging_id": "1"},
     "em_image_processing": {"image_recording_id": "1"},
     "em_ctf_correction": {"em_image_processing_id": "1"},

@@ -1,5 +1,6 @@
 // Field validation, mirroring emdb_predep.metadata.spec (same ranges via sections.json).
 import { fieldActive, isEmpty, isRequired, isUnconfirmedDefault } from "./model.js";
+import { qualityCheck } from "./checks.js";
 
 const NUMERIC = new Set(["float", "int", "positive_int", "float-range", "int-range"]);
 
@@ -41,8 +42,11 @@ export function checkField(field, value, state, data) {
   const required = isRequired(field, state.case, state.values);
   if (field.type === "software") return softwareCheck(state, required);
   if (isEmpty(value)) return required ? { level: "missing", msg: "Usually required" } : { level: null };
-  // An assumed default counts as not filled until confirmed (it is left out of exports).
-  if (isUnconfirmedDefault(state, field.item)) return { level: "unconfirmed", msg: "Assumed value: confirm or change it, or it is left out of the export" };
+  // An assumed default or a prediction counts as not filled until confirmed (it is left out of exports).
+  if (isUnconfirmedDefault(state, field.item))
+    return { level: "unconfirmed", msg: state.provenance[field.item]?.source === "predicted"
+      ? "Predicted from EMDB data: confirm or change it, or it is left out of the export"
+      : "Assumed value: confirm or change it, or it is left out of the export" };
   if (field.type === "taxon" || field.type === "taxid") return taxonCheck(field, value, state);
 
   const item = field.item;
@@ -75,7 +79,8 @@ export function checkField(field, value, state, data) {
     const lo = Number(state.values["em_imaging.nominal_defocus_min"]);
     if (Number.isFinite(lo) && Math.abs(lo) > Math.abs(Number(value))) return { level: "warning", msg: "Smaller than defocus min" };
   }
-  return { level: null };
+  const pixel = state.headers?.["files.primary_map"]?.[0]?.voxel?.[0];
+  return qualityCheck(item, state.values, state.case, pixel, data.checks) || { level: null };
 }
 
 /** Organism name and taxonomy id are checked as a pair against the NCBI record fetched for the id. */

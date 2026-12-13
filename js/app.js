@@ -5,6 +5,7 @@ import { harvestFile, readMrcHeader } from "./harvest.js";
 import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
 import { helpContent } from "./help.js";
 import { desktop, desktopPanel, rememberPaths } from "./desktop.js";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, suggestion } from "./predict.js";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -38,8 +39,9 @@ const save = () => { state.updated = Date.now(); store(KEY.current, state); };
 // ---- boot -------------------------------------------------------------------------------
 async function boot() {
   const get = (f) => fetch(`data/${f}`).then((r) => { if (!r.ok) throw new Error(`data/${f}: ${r.status}`); return r.json(); });
-  const [sections, items, links, countries] = await Promise.all([get("sections.json"), get("items.json"), get("links.json"), get("countries.json").catch(() => [])]);
-  data = { sections, items: items.items, dictVersion: items.dictionary_version, links, countries };
+  const [sections, items, links, countries, predictJson, checks] = await Promise.all([get("sections.json"), get("items.json"), get("links.json"),
+    get("countries.json").catch(() => []), get("predict_sta.json").catch(() => null), get("quality_checks.json").catch(() => null)]);
+  data = { sections, items: items.items, dictVersion: items.dictionary_version, links, countries, predict: loadModel(predictJson), checks };
   state = load(KEY.current, null);
   if (!state || !data.sections.cases[state.case]) state = newState(data, "spa_model");
   else applyDefaults(state, data);   // also migrates drafts saved before case/field defaults were split
@@ -52,6 +54,10 @@ async function boot() {
   lk.checked = settings.lookups;
   lk.addEventListener("change", () => { settings.lookups = lk.checked; localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); render(); });
   $("#dict-version").textContent = `PDBx/mmCIF dictionary ${data.dictVersion}`;
+  $("#predict-mode").addEventListener("change", (e) => {
+    predictSettings(state, data.predict).mode = e.target.value;
+    applyPredictions(data.predict, state, data); save(); render();
+  });
   const sel = $("#case-select");
   for (const [id, c] of Object.entries(data.sections.cases)) sel.append(h("option", { value: id }, c.label));
   sel.addEventListener("change", () => { state.case = sel.value; applyDefaults(state, data); save(); render(); });
@@ -69,6 +75,15 @@ async function boot() {
 
 // ---- rendering ----------------------------------------------------------------------------
 function render() {
+  if (applyPredictions(data.predict, state, data).length) save();
+  const pm = $("#predict-mode");
+  pm.value = predictSettings(state, data.predict).mode;
+  pm.disabled = !applies(data.predict, state);
+  const src = data.predict?.source;
+  $("#predict-label").title = applies(data.predict, state)
+    ? `Predict values from ${src.n_train?.toLocaleString("en")} EMDB subtomogram-averaging entries (released before ${src.split_date}). `
+      + `Auto-fill needs confidence ≥ ${predictSettings(state, data.predict).threshold}. Predicted values are left out of the export until you confirm them.`
+    : "Predictions are available for subtomogram averaging only, for now (single-particle statistics are not built yet).";
   $("#case-select").value = state.case;
   $("#draft-name").value = state.name || "";
   const caseDef = data.sections.cases[state.case];
@@ -128,17 +143,35 @@ function updateFieldMsg(f, r) {
   msg.textContent = r.level === "missing" ? "" : r.msg || "";
   const src = $(".src", wrap);
   const p = state.provenance[f.item];
-  if (isUnconfirmedDefault(state, f.item)) {
-    src.replaceChildren("assumed default ", h("button", { class: "small", type: "button", onclick: () => confirmDefaults([f.item]) }, "Confirm"));
+  const confirm = h("button", { class: "small", type: "button", onclick: () => confirmDefaults([f.item]) }, "Confirm");
+  if (p?.source === "predicted" && isUnconfirmedDefault(state, f.item)) {
+    src.replaceChildren(h("span", { class: "predicted", title: explain(p, labelOf) }, "predicted ⓘ"), " ", confirm);
+  } else if (isUnconfirmedDefault(state, f.item)) {
+    src.replaceChildren("assumed default ", confirm);
   } else if (p?.source === "case") {
     src.replaceChildren("set by the case");
   } else {
-    src.replaceChildren(...(p && !isEmpty(state.values[f.item]) && p.source !== "manual" ? ["from ", h("b", {}, p.source)] : []));
+    src.replaceChildren(...(p && !isEmpty(state.values[f.item]) && p.source !== "manual" ? ["from ", h("b", { title: p.n ? explain(p, labelOf) : null }, p.source)] : []));
+  }
+  const sug = suggestion(data.predict, state, f, data);
+  if (sug) {
+    const range = sug.range ? ` · typical ${sug.range["5"]}–${sug.range["95"]}` : "";
+    src.append(" ", h("button", { class: "small suggest-chip", type: "button", title: explain(sug, labelOf) + range,
+      onclick: () => { setValue(f.item, sug.value, "EMDB suggestion", { p: sug.lb, n: sug.n, share: sug.share,
+        because: sug.because.map((b) => b.item), evidence: Object.fromEntries(sug.because.map((b) => [b.item, b.value])) }); render(); } },
+    `suggest: ${sug.value}`));
   }
 }
 
+const labelOf = (item) => item === PIXEL ? "map pixel size"
+  : (caseFields(data, state.case).find((f) => f.item === item)?.label || item);
+
 function confirmDefaults(items) {
-  for (const item of items) if (isUnconfirmedDefault(state, item)) state.provenance[item] = { source: "confirmed default" };
+  for (const item of items) {
+    if (!isUnconfirmedDefault(state, item)) continue;
+    const p = state.provenance[item];
+    state.provenance[item] = p.source === "predicted" ? { ...p, source: "confirmed prediction" } : { source: "confirmed default" };
+  }
   save(); refresh();
 }
 
@@ -146,12 +179,18 @@ function unconfirmedFields() {
   return caseFields(data, state.case).filter((f) => isUnconfirmedDefault(state, f.item));
 }
 
-function setValue(item, value, source = "manual") {
-  if (isEmpty(value)) { delete state.values[item]; delete state.provenance[item]; }
-  else { state.values[item] = value; state.provenance[item] = { source }; }
+function setValue(item, value, source = "manual", extra = {}) {
+  if (isEmpty(value)) {
+    // clearing a predicted value rejects it: it is not predicted again for this draft
+    const was = state.provenance[item]?.source;
+    delete state.values[item]; delete state.provenance[item];
+    if (was === "predicted" || was === "rejected") state.provenance[item] = { source: "rejected" };
+  } else { state.values[item] = value; state.provenance[item] = { ...extra, source }; }
+  const predicted = applyPredictions(data.predict, state, data);
   save();
-  // values other parts of the form depend on (e.g. the sample source switches the expression tab)
-  if (CONTROLLERS.has(item)) render(); else refresh();
+  // values other parts of the form depend on (e.g. the sample source switches the expression tab),
+  // or predictions that changed other fields' values
+  if (CONTROLLERS.has(item) || predicted.length) render(); else refresh();
 }
 
 function renderField(f) {
@@ -508,8 +547,9 @@ function openReview() {
       h("button", { class: "small", type: "button", onclick: () => openHelp() }, "How to use these files")),
     desktop ? desktopPanel(h, { spec, state, onState: save }) : null,
     unconfirmedFields().length ? h("div", { class: "unconfirmed-box" },
-      h("p", { class: "msg warning" }, `Assumed defaults, left out of the exports until confirmed (${unconfirmedFields().length}):`),
-      h("ul", {}, unconfirmedFields().map((f) => h("li", {}, `${f.label}: ${state.values[f.item]}`))),
+      h("p", { class: "msg warning" }, `Assumed defaults and predicted values, left out of the exports until confirmed (${unconfirmedFields().length}):`),
+      h("ul", {}, unconfirmedFields().map((f) => h("li", {}, `${f.label}: ${state.values[f.item]}`,
+        state.provenance[f.item]?.source === "predicted" ? h("span", { class: "src" }, ` — predicted: ${explain(state.provenance[f.item], labelOf)}`) : ""))),
       h("button", { type: "button", onclick: () => { confirmDefaults(unconfirmedFields().map((f) => f.item)); openReview(); } }, "Confirm all of these")) : null,
     missing.length ? h("p", { class: "msg warning" }, `Still missing (${missing.length}): ${missing.join(", ")}`) : h("p", { class: "msg" }, "All usually-required fields are filled."),
     problems.length ? h("div", {}, problems.map((p) => h("div", { class: "msg error" }, "⚠ " + p))) : null,

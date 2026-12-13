@@ -625,6 +625,21 @@
      "default": "NITROGEN"
     },
     {
+     "item": "em_imaging_optics.energyfilter_name",
+     "label": "Energy filter",
+     "predict": "with_evidence"
+    },
+    {
+     "item": "em_imaging_optics.energyfilter_slit_width",
+     "label": "Energy filter slit width",
+     "predict": "with_evidence"
+    },
+    {
+     "item": "em_imaging_optics.phase_plate",
+     "label": "Phase plate",
+     "predict": false
+    },
+    {
      "item": "em_imaging.alignment_procedure",
      "label": "Alignment procedure"
     },

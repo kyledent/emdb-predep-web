@@ -123,3 +123,8 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .desktop-panel .prod { color: #e5484d; }
 .desktop-panel label.inline { display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; }
 .desktop-panel .findings { max-height: 280px; overflow: auto; }
+/* predictive fill */
+.src .predicted { color: var(--accent); cursor: help; border-bottom: 1px dotted var(--accent); }
+.field.unconfirmed:has(.predicted) input, .field.unconfirmed:has(.predicted) select { border-color: var(--accent); }
+.suggest-chip { border-radius: 10px; background: var(--chip); border: 1px solid var(--line, #8884); padding: 0 8px; cursor: pointer; }
+.suggest-chip:hover { border-color: var(--accent); }

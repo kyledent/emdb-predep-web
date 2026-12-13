@@ -76,6 +76,37 @@ organisms (see below).
   confirmed**. The review dialog lists them, with a *Confirm all* button.
 
 These assumed values are hand-picked common choices, not statistics.
+
+**Predicted values** (subtomogram averaging only, for now) come from EMDB
+statistics: 2,481 STA entries released before 2025, prepared by emdb-sta-bfactor.
+
+- Each field is predicted from the filled field that EMDB data says is most
+  informative for it, e.g. microscope → voltage, detector → energy filter.
+- Confidence is the lower 95% Wilson bound of the top value's share, so a
+  small sample can't look certain.
+- *Prediction* in the top bar has three modes:
+  - **auto-fill** (default) fills empty fields when the confidence is at least 0.98;
+  - **suggest only** shows a *suggest:* button under the field instead;
+  - **off** removes predictions that haven't been confirmed.
+- A predicted value is marked *predicted ⓘ*; hover for the reason, e.g. "100%
+  of 320 entries with this detector". Like an assumed value, it is **left out
+  of the export until confirmed**.
+- Clearing a predicted value rejects it for this draft.
+- Values you type, take from a file or a profile are never replaced.
+- The phase plate is never predicted, and the energy filter only from evidence:
+  the statistics count entries that have a value, and "none" is common for both.
+
+**EMDB-derived checks** (`js/checks.js`, the same rules as the CLI) warn about
+patterns emdb-sta-bfactor found in deposited entries:
+- pixel size × magnification that doesn't fit the detector;
+- a whole tilt-series dose entered as the per-image dose;
+- more particles used than picked;
+- Falcon IV entered for what may be a Falcon 4i;
+- resolution finer than Nyquist;
+- a voltage unusual for the microscope;
+- an unusual slit width.
+
+These are warnings only: each also fires on some correct entries.
 Drop-down lists and "did you mean" hints use OneDep's own vocabularies
 (`_pdbx_item_enumeration` in the PDBx dictionary).
 
@@ -110,6 +141,14 @@ python scripts/build_web_data.py ../emdb-predep-web/data
 | `links.json` | mmCIF id/link rules for the em_* categories |
 | `items.json` | dictionary facts (type, units, enums) for the fields used |
 | `countries.json` | OneDep's country list (from `onedep_lib`) |
+| `predict_sta.json` | prediction tables (emdb-predep `scripts/build_predict_data.py`) |
+| `quality_checks.json` | thresholds for the EMDB-derived checks |
+
+## Tests
+
+```
+node --test test/
+```
 
 ## Layout
 
@@ -121,4 +160,7 @@ js/validate.js  field checks (same ranges as the CLI)
 js/harvest.js   STAR / mmCIF / MRC-header readers
 js/export.js    mmCIF writer, profile import/export
 js/taxonomy.js  NCBI Taxonomy suggest / details (cached, rate-limited)
+js/predict.js   predictive fill (modes, confidence, provenance)
+js/checks.js    EMDB-derived cross-field checks
+test/           node --test
 ```

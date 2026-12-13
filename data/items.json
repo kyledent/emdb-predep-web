@@ -479,6 +479,46 @@
 "type": "text",
 "units": null
 },
+"em_imaging_optics.energyfilter_name": {
+"enum": [
+"BIOCONTINUUM",
+"BIOCONTINUUM HD",
+"CEOS CEFID",
+"GIF Bioquantum",
+"GIF CONTINUUM HR",
+"GIF Quantum ERS",
+"GIF Quantum ER",
+"GIF Quantum SE",
+"GIF Quantum LS",
+"GIF Tridiem 4K",
+"GIF Tridiem 2K",
+"GIF 2002",
+"GIF 2000",
+"GIF 200",
+"TFS Selectris",
+"TFS Selectris X",
+"In-column Omega Filter"
+],
+"enum_source": "pdbx_item_enumeration",
+"type": "line",
+"units": null
+},
+"em_imaging_optics.energyfilter_slit_width": {
+"enum": [],
+"enum_source": null,
+"type": "float",
+"units": "electron_volts"
+},
+"em_imaging_optics.phase_plate": {
+"enum": [
+"ZERNIKE PHASE PLATE",
+"VOLTA PHASE PLATE",
+"OTHER"
+],
+"enum_source": "pdbx_item_enumeration",
+"type": "text",
+"units": null
+},
 "em_imaging.alignment_procedure": {
 "enum": [
 "NONE",

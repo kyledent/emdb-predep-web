@@ -19,6 +19,13 @@
       <label>Draft
         <input id="draft-name" placeholder="name this deposition">
       </label>
+      <label id="predict-label" title="Predict values from EMDB entries like yours. Predicted values are marked and are left out of the export until you confirm them.">Prediction
+        <select id="predict-mode">
+          <option value="auto">auto-fill</option>
+          <option value="suggest">suggest only</option>
+          <option value="off">off</option>
+        </select>
+      </label>
       <label title="Search NCBI Taxonomy for source and expression organisms. Sends only the organism text or taxonomy id you enter.">
         <input id="lookups" type="checkbox"> NCBI lookups
       </label>

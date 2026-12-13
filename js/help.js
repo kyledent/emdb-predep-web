@@ -60,6 +60,11 @@ export function helpContent(h) {
     h("p", {}, "To rehearse without contacting wwPDB, run the local mock: ", code("emdb-predep mock-onedep"),
       " (see the emdb-predep README, \"Rehearsing against a local mock\")."),
 
+    h("h4", { id: "help-predict" }, "Predicted values"),
+    h("p", {}, "For subtomogram averaging, the form predicts values from EMDB entries like yours (for example microscope → voltage). ",
+      "Predicted values are marked \"predicted\": hover for the reason, then Confirm, change or clear them. ",
+      "Until you confirm them they are left out of the exports. Switch prediction to \"suggest only\" or \"off\" in the top bar."),
+
     h("h4", { id: "help-privacy" }, "What leaves your computer"),
     h("p", {}, "Nothing, until you upload to OneDep yourself. This page reads files locally; drafts are stored in this browser. ",
       "The only network calls are optional NCBI Taxonomy lookups of organism names or ids (switch: NCBI lookups)."),

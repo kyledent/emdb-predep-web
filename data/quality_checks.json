@@ -1,0 +1,130 @@
+{
+ "format": "emdb-predep-checks/1",
+ "source": {
+  "repo": "kyledent/emdb-sta-bfactor",
+  "commit": "1b706f7",
+  "file": "outputs/quality_checks_sta.json"
+ },
+ "rates": {
+  "Q1": {
+   "rate": 0.1752,
+   "rate_since_2020": 0.1676
+  },
+  "Q2": {
+   "rate": 0.1534,
+   "rate_since_2020": 0.0513
+  },
+  "Q3": {
+   "rate": 0.0352,
+   "rate_since_2020": 0.0375
+  },
+  "Q4": {
+   "rate": 0.0541,
+   "rate_since_2020": 0.0513
+  },
+  "Q5": {
+   "rate": 0.5167,
+   "rate_since_2020": 0.5428
+  },
+  "Q6a": {
+   "rate": 0.0138,
+   "rate_since_2020": 0.0107
+  },
+  "Q6b": {
+   "rate": 0.0162,
+   "rate_since_2020": 0.0127
+  },
+  "Q7": {
+   "rate": 0.0014,
+   "rate_since_2020": 0.0007
+  },
+  "Q8": {
+   "rate": 0.0069,
+   "rate_since_2020": 0.0
+  },
+  "Q9": {
+   "rate": 0.0,
+   "rate_since_2020": 0.0
+  },
+  "Q10": {
+   "rate": 0.2403,
+   "rate_since_2020": 0.2728
+  }
+ },
+ "Q1": {
+  "tolerance": 0.12,
+  "constants": {
+   "Falcon 4 / IV (ambiguous)": 122100,
+   "Falcon (other)": 101200,
+   "K3": 86940,
+   "Falcon 4i": 121275
+  },
+  "spread": {
+   "Falcon 4 / IV (ambiguous)": [
+    118800,
+    135630,
+    986
+   ],
+   "Falcon (other)": [
+    80625,
+    112047,
+    241
+   ],
+   "K3": [
+    85050,
+    89817,
+    3355
+   ],
+   "Falcon 4i": [
+    119040,
+    136420,
+    720
+   ]
+  },
+  "factors_spa": [
+   0.5,
+   1,
+   2
+  ],
+  "factors_sta": [
+   0.5,
+   1,
+   1.5,
+   2,
+   3,
+   4,
+   5,
+   6,
+   8,
+   10,
+   12,
+   16
+  ]
+ },
+ "Q2": {
+  "max_dose_per_image": 20
+ },
+ "Q4": {
+  "max_used_over_picked": 1.05
+ },
+ "Q6b": {
+  "defocus_nm": [
+   50,
+   15000
+  ]
+ },
+ "Q8": {
+  "voltage_kv": {
+   "KRIOS": 300,
+   "GLACIOS": 200,
+   "TALOS ARCTICA": 200,
+   "TUNDRA": 100
+  }
+ },
+ "Q9": {
+  "slit_ev": [
+   1,
+   100
+  ]
+ }
+}

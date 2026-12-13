@@ -76,9 +76,10 @@ function allCaseDefaultItems(data) {
   return new Set(Object.values(data.sections.cases).flatMap((c) => Object.keys(c.defaults || {})));
 }
 
-/** An assumed default the depositor has not confirmed: shown, never exported. */
+/** An assumed default or a prediction the depositor has not confirmed: shown, never exported. */
 export function isUnconfirmedDefault(state, item) {
-  return state.provenance[item]?.source === "default" && !isEmpty(state.values[item]);
+  const s = state.provenance[item]?.source;
+  return (s === "default" || s === "predicted") && !isEmpty(state.values[item]);
 }
 
 export function isEmpty(v) {
@@ -119,7 +120,7 @@ export function toSpec(state, data) {
   const sw = state.software.filter((r) => r.name);
   if (sw.length) spec.em.em_software = sw.map(({ name, version, category }) => clean({ name, version, category }));
   for (const [item, p] of Object.entries(state.provenance)) {
-    if (visible.has(item) && !isEmpty(v[item]) && !["default", "case"].includes(p.source)) spec.provenance[item] = p;
+    if (visible.has(item) && !isEmpty(v[item]) && !["default", "case", "predicted"].includes(p.source)) spec.provenance[item] = p;
   }
   return spec;
 }
