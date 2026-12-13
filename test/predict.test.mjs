@@ -123,25 +123,28 @@ test("values are normalised like the statistics (emdb-sta-bfactor norm_cat)", ()
 });
 
 test("each field has the threshold its held-out test supports", () => {
-  // imaging mode was wrong for 3% of 2025-26 entries even at 0.98: suggestions only
-  assert.equal(autoThreshold(data.predict, "em_imaging.mode"), Infinity);
+  // resolution method was wrong for ~5% of 2025-26 entries at every threshold: suggestions only
+  assert.equal(autoThreshold(data.predict, "em_3d_reconstruction.resolution_method"), Infinity);
   assert.equal(autoThreshold(data.predict, "em_imaging.electron_source"), 0.9);
+  assert.equal(autoThreshold(data.predict, "em_imaging.mode"), 0.98);
+  assert.equal(data.predict.source.absent_evidence, "drop");   // thresholds from a test that matches the form
   const s = sta({ "em_imaging.microscope_model": "TFS KRIOS", "em_image_recording.film_or_detector_model": "GATAN K3 BIOQUANTUM (6k x 4k)" });
   applyPredictions(data.predict, s, data);
-  assert.notEqual(s.provenance["em_imaging.mode"]?.source, "predicted");
+  assert.notEqual(s.provenance["em_3d_reconstruction.resolution_method"]?.source, "predicted");
   assert.equal(s.provenance["em_imaging.electron_source"]?.source, "predicted");
 });
 
 test("pairs are used where the build kept them", () => {
-  const t = data.predict.targets["em_imaging.microscope_model"];
-  assert.ok(Object.keys(t.cond2).length > 0);
-  const { a, b, rows } = Object.values(t.cond2)[0];
+  // find a pair table over two categorical fields, fill in its most confident row, expect at least that lb
+  const found = Object.entries(data.predict.targets).flatMap(([item, t]) => Object.values(t.cond2)
+    .filter(({ a, b }) => !data.predict.bins[a] && !data.predict.bins[b] && a !== "em_map.pixel_spacing_x" && b !== "em_map.pixel_spacing_x")
+    .map((c) => [item, c]));
+  assert.ok(Object.values(data.predict.targets).some((t) => Object.keys(t.cond2).length > 0), "some pair tables");
+  if (!found.length) return;   // all remaining pairs involve numeric bins (lookup covered by the bin-label test)
+  const [item, { a, b, rows }] = found[0];
   const [key, row] = [...rows.entries()].sort((x, y) => y[1].lb - x[1].lb)[0];
   const [ka, kb] = key.split("|");
-  const vals = {};
-  for (const [item, k] of [[a, ka], [b, kb]]) vals[item] = data.predict.bins[item] ? null : k;
-  if (Object.values(vals).some((v) => v === null)) return;   // numeric bins: covered by the bin-label test
-  const p = predictField(data.predict, "em_imaging.microscope_model", sta(vals));
+  const p = predictField(data.predict, item, sta({ [a]: ka, [b]: kb }));
   assert.ok(p.lb >= row.lb);
 });
 

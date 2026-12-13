@@ -86,9 +86,9 @@ statistics: 2,481 STA entries released before 2025, prepared by emdb-sta-bfactor
 - Confidence is the lower 95% Wilson bound of the top value's share, so a
   small sample can't look certain.
 - **Each field has its own auto-fill threshold.** It is the lowest at which at
-  most 2% of 2025–26 entries would have been filled wrongly. Fields that never
-  get there, such as imaging mode, resolution method and detector mode, are
-  only ever suggested.
+  most 2% of 2025–26 entries would have been filled wrongly. The test uses
+  only filled-in fields as evidence, as the form does. Fields that never get
+  there, such as resolution method and detector mode, are only ever suggested.
 - *Prediction* in the top bar has three modes:
   - **auto-fill** (default) fills empty fields when the confidence reaches that field's threshold;
   - **suggest only** shows a *suggest:* button under the field instead;
