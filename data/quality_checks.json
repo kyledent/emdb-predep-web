@@ -2,7 +2,7 @@
  "format": "emdb-predep-checks/1",
  "source": {
   "repo": "kyledent/emdb-sta-bfactor",
-  "commit": "1b706f7",
+  "commit": "eb1fa4e",
   "file": "outputs/quality_checks_sta.json"
  },
  "rates": {

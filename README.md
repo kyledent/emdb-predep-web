@@ -81,11 +81,16 @@ These assumed values are hand-picked common choices, not statistics.
 statistics: 2,481 STA entries released before 2025, prepared by emdb-sta-bfactor.
 
 - Each field is predicted from the filled field that EMDB data says is most
-  informative for it, e.g. microscope → voltage, detector → energy filter.
+  informative for it (microscope → voltage, detector → energy filter). Where
+  a held-out test showed it helps, a pair of filled fields is used instead.
 - Confidence is the lower 95% Wilson bound of the top value's share, so a
   small sample can't look certain.
+- **Each field has its own auto-fill threshold.** It is the lowest at which at
+  most 2% of 2025–26 entries would have been filled wrongly. Fields that never
+  get there, such as imaging mode, resolution method and detector mode, are
+  only ever suggested.
 - *Prediction* in the top bar has three modes:
-  - **auto-fill** (default) fills empty fields when the confidence is at least 0.98;
+  - **auto-fill** (default) fills empty fields when the confidence reaches that field's threshold;
   - **suggest only** shows a *suggest:* button under the field instead;
   - **off** removes predictions that haven't been confirmed.
 - A predicted value is marked *predicted ⓘ*; hover for the reason, e.g. "100%
@@ -93,8 +98,9 @@ statistics: 2,481 STA entries released before 2025, prepared by emdb-sta-bfactor
   of the export until confirmed**.
 - Clearing a predicted value rejects it for this draft.
 - Values you type, take from a file or a profile are never replaced.
-- The phase plate is never predicted, and the energy filter only from evidence:
-  the statistics count entries that have a value, and "none" is common for both.
+- The phase plate is never predicted. It shows "usually none" instead, because
+  only about 5% of entries record one. The energy filter is predicted only
+  from other fields.
 
 **EMDB-derived checks** (`js/checks.js`, the same rules as the CLI) warn about
 patterns emdb-sta-bfactor found in deposited entries:

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { applyDefaults, isUnconfirmedDefault, newState, toSpec } from "../js/model.js";
-import { applyPredictions, binLabel, canonical, loadModel, predictField, predictSettings, suggestion } from "../js/predict.js";
+import { applyPredictions, autoThreshold, binLabel, canonical, loadModel, normKey, predictField, predictSettings, suggestion, usuallyNone } from "../js/predict.js";
 import { detectorClass, qualityCheck } from "../js/checks.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), "utf8"));
@@ -30,7 +30,7 @@ test("detector → energy filter suggestion uses the dictionary's spelling", () 
   const p = predictField(data.predict, "em_imaging_optics.energyfilter_name", s);
   assert.equal(p.value, "GIF QUANTUM LS");
   assert.equal(p.because[0].item, "em_image_recording.film_or_detector_model");
-  assert.ok(p.lb > 0.8 && p.lb < 0.9);
+  assert.ok(p.lb > 0.7 && p.lb < 0.95, String(p.lb));
   const f = fieldOf("em_imaging_optics.energyfilter_name");
   const c = canonical(p.value, f, data);
   assert.ok(c && c.toUpperCase() === "GIF QUANTUM LS", c);
@@ -40,14 +40,13 @@ test("detector → energy filter suggestion uses the dictionary's spelling", () 
   assert.equal(suggestion(data.predict, s, f, data).value, c);
 });
 
-test("auto-fill fills only at the threshold, marks the value and keeps it out of the export", () => {
+test("auto-fill fills only at each field's threshold, marks the value and keeps it out of the export", () => {
   const s = sta();
-  predictSettings(s, data.predict).threshold = 0.95;   // the strict default (0.98) fills little from one field
   const changed = applyPredictions(data.predict, s, data);
   assert.ok(changed.length > 0, "some fields predicted from the marginals");
   for (const item of changed) {
     assert.equal(s.provenance[item].source, "predicted");
-    assert.ok(s.provenance[item].p >= 0.95);
+    assert.ok(s.provenance[item].p >= autoThreshold(data.predict, item));
     assert.ok(isUnconfirmedDefault(s, item));
   }
   const spec = toSpec(s, data);
@@ -60,7 +59,6 @@ test("auto-fill fills only at the threshold, marks the value and keeps it out of
 
 test("typed values are never replaced, and changing evidence re-predicts", () => {
   const s = sta({ "em_imaging.microscope_model": "FEI TITAN KRIOS" });
-  predictSettings(s, data.predict).threshold = 0.95;
   applyPredictions(data.predict, s, data);
   assert.equal(s.values["em_imaging.accelerating_voltage"], "300");
   assert.deepEqual(s.provenance["em_imaging.accelerating_voltage"].because, ["em_imaging.microscope_model"]);
@@ -76,7 +74,6 @@ test("typed values are never replaced, and changing evidence re-predicts", () =>
 
 test("off and suggest-only remove unconfirmed predictions, keep confirmed ones", () => {
   const s = sta({ "em_imaging.microscope_model": "FEI TITAN KRIOS" });
-  predictSettings(s, data.predict).threshold = 0.95;
   applyPredictions(data.predict, s, data);
   const filled = Object.keys(s.provenance).filter((k) => s.provenance[k].source === "predicted");
   const keep = filled[0];
@@ -98,7 +95,6 @@ test("off and suggest-only remove unconfirmed predictions, keep confirmed ones",
 
 test("a rejected prediction is not filled again", () => {
   const s = sta({ "em_imaging.microscope_model": "FEI TITAN KRIOS" });
-  predictSettings(s, data.predict).threshold = 0.95;
   s.provenance["em_imaging.accelerating_voltage"] = { source: "rejected" };
   applyPredictions(data.predict, s, data);
   assert.equal(s.values["em_imaging.accelerating_voltage"], undefined);
@@ -112,6 +108,50 @@ test("fields where 'none' is common are not guessed from the overall distributio
   s.values["em_image_recording.film_or_detector_model"] = "GATAN K3 BIOQUANTUM (6k x 4k)";
   s.provenance["em_image_recording.film_or_detector_model"] = { source: "manual" };
   assert.match(suggestion(data.predict, s, fieldOf("em_imaging_optics.energyfilter_name"), data).value, /bioquantum/i);
+});
+
+test("values are normalised like the statistics (emdb-sta-bfactor norm_cat)", () => {
+  assert.equal(normKey("FEI TITAN KRIOS"), "KRIOS");
+  assert.equal(normKey("TFS KRIOS"), "KRIOS");
+  assert.equal(normKey("  gatan K3 BioQuantum (6k x 4k) "), "GATAN K3 BIOQUANTUM");
+  assert.equal(normKey("TFS FALCON 4i (4k x 4k)"), "FALCON 4I");
+  assert.equal(normKey("FEI FALCON IV (4k x 4k)"), "FALCON IV");
+  assert.equal(normKey("FEI TECNAI ARCTICA"), "TALOS ARCTICA");
+  assert.equal(normKey("FEI TITAN KRIOS AUTOGRID HOLDER"), "TITAN KRIOS AUTOGRID HOLDER");   // synonyms are whole-value
+  // a predicted "KRIOS" is written with the current vendor name
+  assert.equal(canonical("KRIOS", fieldOf("em_imaging.microscope_model"), data), "TFS KRIOS");
+});
+
+test("each field has the threshold its held-out test supports", () => {
+  // imaging mode was wrong for 3% of 2025-26 entries even at 0.98: suggestions only
+  assert.equal(autoThreshold(data.predict, "em_imaging.mode"), Infinity);
+  assert.equal(autoThreshold(data.predict, "em_imaging.electron_source"), 0.9);
+  const s = sta({ "em_imaging.microscope_model": "TFS KRIOS", "em_image_recording.film_or_detector_model": "GATAN K3 BIOQUANTUM (6k x 4k)" });
+  applyPredictions(data.predict, s, data);
+  assert.notEqual(s.provenance["em_imaging.mode"]?.source, "predicted");
+  assert.equal(s.provenance["em_imaging.electron_source"]?.source, "predicted");
+});
+
+test("pairs are used where the build kept them", () => {
+  const t = data.predict.targets["em_imaging.microscope_model"];
+  assert.ok(Object.keys(t.cond2).length > 0);
+  const { a, b, rows } = Object.values(t.cond2)[0];
+  const [key, row] = [...rows.entries()].sort((x, y) => y[1].lb - x[1].lb)[0];
+  const [ka, kb] = key.split("|");
+  const vals = {};
+  for (const [item, k] of [[a, ka], [b, kb]]) vals[item] = data.predict.bins[item] ? null : k;
+  if (Object.values(vals).some((v) => v === null)) return;   // numeric bins: covered by the bin-label test
+  const p = predictField(data.predict, "em_imaging.microscope_model", sta(vals));
+  assert.ok(p.lb >= row.lb);
+});
+
+test("phase plate: usually none, never predicted", () => {
+  const s = sta();
+  const none = usuallyNone(data.predict, s, fieldOf("em_imaging_optics.phase_plate"));
+  assert.ok(none && none.share < 0.1);
+  assert.equal(suggestion(data.predict, s, fieldOf("em_imaging_optics.phase_plate"), data), null);
+  // presence never applies to fields that are commonly recorded
+  assert.equal(usuallyNone(data.predict, s, fieldOf("em_imaging_optics.energyfilter_name")), null);
 });
 
 test("no predictions for cases without statistics", () => {

@@ -17,23 +17,35 @@ import { caseFields, fieldActive, isEmpty } from "./model.js";
 export const MODES = ["auto", "suggest", "off"];
 export const PIXEL = "em_map.pixel_spacing_x";
 
-/** Vendor renames and formatting that make the same instrument look different (FEI → TFS, "(4k x 4k)"). */
-export const normKey = (s) => String(s).toUpperCase().replace(/^FEI (TITAN )?(?=KRIOS|GLACIOS|TALOS|TUNDRA)/, "TFS ")
-  .replace(/^FEI (?=FALCON 4I)/, "TFS ").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+/** The statistics' value normalisation (emdb-sta-bfactor norm_cat; norm_key in build_predict_data.py):
+ * upper case, collapsed spaces, no trailing "(NK X MK)", no leading vendor name, then whole-value
+ * synonyms. "TFS KRIOS" and "FEI TITAN KRIOS" are both "KRIOS"; FALCON IV and FALCON 4I stay distinct. */
+const VENDOR = /^(FEI\/PHILIPS|FEI|TFS|THERMO FISHER SCIENTIFIC|THERMO FISHER|THERMOFISHER)\s+(?=\S)/;
+const SIZE = /\s*\(\s*\d+K\s*X\s*\d+K\s*\)$/;
+const SYNONYMS = { "TITAN KRIOS": "KRIOS", "TECNAI ARCTICA": "TALOS ARCTICA" };
+export function normKey(s) {
+  const x = String(s ?? "").split(/\s+/).filter(Boolean).join(" ").toUpperCase().replace(SIZE, "").replace(VENDOR, "");
+  return SYNONYMS[x] ?? x;
+}
 
-/** Index the JSON once: evidence tables keyed by normalised value (the build already merged
- * values that normalise alike, with the same rules as norm_key in build_predict_data.py). */
+/** Index the JSON once: single-field and pair tables keyed by normalised value. */
 export function loadModel(json) {
-  if (!json || json.format !== "emdb-predep-predict/1") return null;
+  if (!json || json.format !== "emdb-predep-predict/2") return null;
+  const key = (ev, k) => (json.bins[ev] ? k : normKey(k));
   const targets = {};
   for (const [item, t] of Object.entries(json.targets)) {
-    const cond = {};
+    const cond = {}, cond2 = {};
     for (const [ev, rows] of Object.entries(t.cond)) {
-      const m = new Map();
-      for (const [k, row] of Object.entries(rows)) m.set(json.bins[ev] ? k : normKey(k), row);
-      cond[ev] = m;
+      cond[ev] = new Map(Object.entries(rows).map(([k, row]) => [key(ev, k), row]));
     }
-    targets[item] = { ...t, cond };
+    for (const [pair, rows] of Object.entries(t.cond2 || {})) {
+      const [a, b] = pair.split("|");
+      cond2[pair] = { a, b, rows: new Map(Object.entries(rows).map(([k, row]) => {
+        const [ka, kb] = k.split("|");
+        return [`${key(a, ka)}|${key(b, kb)}`, row];
+      })) };
+    }
+    targets[item] = { ...t, cond, cond2 };
   }
   return { ...json, targets };
 }
@@ -78,16 +90,28 @@ export function predictField(model, item, state, field = {}) {
   // The statistics count entries that have a value; where "none" is a common answer
   // (energy filter), the marginal alone would mislead, so evidence is required.
   if (m && t.marginal.lb !== undefined && field.predict !== "with_evidence") cands.push({ ...m, lb: t.marginal.lb, n: t.marginal.n, because: [] });
-  for (const [ev, rows] of Object.entries(t.cond)) {
-    if (ev === item) continue;
+  const lookup = (ev) => {
+    if (ev === item) return null;
     const e = evidence(ev, state);
-    if (!e) continue;
+    if (!e) return null;
     const num = Number(e.value);
     const key = model.bins[ev] ? (Number.isFinite(num) ? binLabel(model.bins[ev], num) : null) : normKey(e.value);
-    const row = key && rows.get(key);
-    if (!row || row.lb === undefined) continue;
+    return key ? { ...e, key, item: ev } : null;
+  };
+  const add = (row, evs) => {
+    if (!row || row.lb === undefined) return;
     const top = topOf(t, row);
-    if (top) cands.push({ ...top, lb: row.lb * e.trust, n: row.n, because: [{ item: ev, value: e.value }] });
+    const trust = evs.reduce((x, e) => x * e.trust, 1);
+    if (top) cands.push({ ...top, lb: row.lb * trust, n: row.n, because: evs.map((e) => ({ item: e.item, value: e.value })) });
+  };
+  for (const [ev, rows] of Object.entries(t.cond)) {
+    const e = lookup(ev);
+    if (e) add(rows.get(e.key), [e]);
+  }
+  // pairs: only kept by the build where they helped on the held-out entries
+  for (const { a, b, rows } of Object.values(t.cond2 || {})) {
+    const ea = lookup(a), eb = lookup(b);
+    if (ea && eb) add(rows.get(`${ea.key}|${eb.key}`), [ea, eb]);
   }
   if (!cands.length) return null;
   cands.sort((a, b) => b.lb - a.lb || b.n - a.n);
@@ -100,7 +124,9 @@ export function canonical(value, field, data) {
   if (typeof value === "number") return String(value);
   const want = normKey(value);
   for (const list of [d.enum, field.suggest]) {
-    const hit = (list || []).find((o) => normKey(o) === want);
+    const hits = (list || []).filter((o) => normKey(o) === want);
+    // "KRIOS" matches FEI TITAN KRIOS and TFS KRIOS: prefer the current vendor name
+    const hit = hits.find((o) => /^TFS /i.test(o)) || hits[0];
     if (hit) return hit;
   }
   return d.enum?.length ? null : String(value);
@@ -126,7 +152,7 @@ export function applies(model, state) {
  * Never touches a value from any other source (typed, harvested, profile, confirmed).
  */
 export function applyPredictions(model, state, data) {
-  const cfg = predictSettings(state, model);
+  const cfg = predictSettings(state);
   const fields = caseFields(data, state.case).filter((f) => fieldActive(f, state, data) && model?.targets[f.item]);
   const changed = new Set();
   const on = applies(model, state) && cfg.mode === "auto";
@@ -136,7 +162,7 @@ export function applyPredictions(model, state, data) {
       if (!replaceable(state, f.item)) continue;
       const wasPredicted = state.provenance[f.item]?.source === "predicted";
       const best = on ? predictField(model, f.item, state, f) : null;
-      const value = best && best.lb >= cfg.threshold ? canonical(best.value, f, data) : null;
+      const value = best && best.lb >= autoThreshold(model, f.item) ? canonical(best.value, f, data) : null;
       if (value !== null) {
         if (wasPredicted && String(state.values[f.item]) === value && state.provenance[f.item].p === best.lb) continue;
         state.values[f.item] = value;
@@ -155,7 +181,7 @@ export function applyPredictions(model, state, data) {
 
 /** A suggestion to show under a field (any mode but off), or null. */
 export function suggestion(model, state, field, data) {
-  const cfg = predictSettings(state, model);
+  const cfg = predictSettings(state);
   if (!applies(model, state) || cfg.mode === "off" || !replaceable(state, field.item)) return null;
   const best = predictField(model, field.item, state, field);
   if (!best || best.lb < model.suggest_threshold) return null;
@@ -164,9 +190,35 @@ export function suggestion(model, state, field, data) {
   return { ...best, value };
 }
 
-export function predictSettings(state, model) {
-  state.predict ??= { mode: "auto", threshold: model?.threshold ?? 0.98 };
+/**
+ * Each field has its own auto-fill threshold, set by the build from the held-out 2025–26 entries:
+ * the lowest at which at most 2% of filled values were wrong. Infinity: suggestions only.
+ */
+export function autoThreshold(model, item) {
+  const a = model?.targets[item]?.auto;
+  return a === null || a === undefined ? Infinity : a;
+}
+
+export function predictSettings(state) {
+  state.predict ??= { mode: "auto" };
   return state.predict;
+}
+
+/**
+ * "Usually none": optional fields (phase plate, ...) where few entries record any value, overall or
+ * for the detector / microscope entered. Shown as a note; "none" is not a value the form can fill.
+ * Note: presence measures what depositors entered, not the hardware (only 32% of K3 BioQuantum
+ * entries record an energy filter), so it never lowers a prediction.
+ */
+export function usuallyNone(model, state, field, maxShare = 0.15) {
+  const p = model?.presence?.[field.item];
+  if (!p || !applies(model, state) || !isEmpty(state.values[field.item])) return null;
+  for (const [ev, table] of Object.entries(p.by || {})) {
+    const v = state.values[ev];
+    const row = !isEmpty(v) && table[normKey(v)];
+    if (row && row.n >= 20) return row.ub < maxShare ? { ...row, because: { item: ev, value: v } } : null;
+  }
+  return p.overall.ub < maxShare ? { ...p.overall, because: null } : null;
 }
 
 /** "98.7% of 1,504 STA entries with Microscope = FEI TITAN KRIOS" */

@@ -5,7 +5,7 @@ import { harvestFile, readMrcHeader } from "./harvest.js";
 import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
 import { helpContent } from "./help.js";
 import { desktop, desktopPanel, rememberPaths } from "./desktop.js";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, suggestion } from "./predict.js";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, suggestion, usuallyNone } from "./predict.js";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -82,7 +82,8 @@ function render() {
   const src = data.predict?.source;
   $("#predict-label").title = applies(data.predict, state)
     ? `Predict values from ${src.n_train?.toLocaleString("en")} EMDB subtomogram-averaging entries (released before ${src.split_date}). `
-      + `Auto-fill needs confidence ≥ ${predictSettings(state, data.predict).threshold}. Predicted values are left out of the export until you confirm them.`
+      + `Each field auto-fills only at the confidence where at most 2% of 2025–26 entries would have been filled wrongly; `
+      + `other fields get suggestions. Predicted values are left out of the export until you confirm them.`
     : "Predictions are available for subtomogram averaging only, for now (single-particle statistics are not built yet).";
   $("#case-select").value = state.case;
   $("#draft-name").value = state.name || "";
@@ -160,6 +161,12 @@ function updateFieldMsg(f, r) {
       onclick: () => { setValue(f.item, sug.value, "EMDB suggestion", { p: sug.lb, n: sug.n, share: sug.share,
         because: sug.because.map((b) => b.item), evidence: Object.fromEntries(sug.because.map((b) => [b.item, b.value])) }); render(); } },
     `suggest: ${sug.value}`));
+  }
+  const none = usuallyNone(data.predict, state, f);
+  if (none) {
+    src.append(" ", h("span", { class: "predicted", title: `${(100 * none.share).toFixed(1)}% of ${none.n.toLocaleString("en")} EMDB subtomogram-averaging entries`
+      + `${none.because ? ` with ${labelOf(none.because.item)} = ${none.because.value}` : ""} record one` },
+      `usually none: leave empty if not used`));
   }
 }
 
