@@ -151,6 +151,24 @@ Then open http://localhost:8000.
 Settings → Pages → Deploy from a branch → `main` / root. The `.nojekyll` file
 makes Pages serve the files as they are.
 
+**Stamp the links before committing** a change to `css/`, `js/` or `data/`:
+
+```
+node scripts/stamp.mjs
+```
+
+Pages lets browsers cache files for about 10 minutes. Without a stamp, a
+browser could combine new files with cached old ones, and the modules would fail
+to load. The script hashes `css/`, `js/` and `data/` and puts that version on
+every link: the stylesheet and scripts in `index.html`, each relative import in
+`js/`, and the data fetches (from `<meta name="app-version">`). A changed file
+therefore gives every file a new URL, and the browser loads one consistent set.
+`node --test test/` fails while the stamp is out of date.
+
+If a browser still starts with mixed files (for example, a cached old
+`index.html`), `js/boot.js` refreshes `index.html` past the cache and reloads
+once. If that also fails, it shows a banner asking for a hard reload.
+
 ## Data files
 
 `data/` is generated from the Python package so that the CLI and the app share
@@ -173,6 +191,7 @@ python scripts/build_web_data.py ../emdb-predep-web/data
 ## Tests
 
 ```
+node scripts/stamp.mjs --check   # also part of the tests
 node --test test/
 ```
 
@@ -188,5 +207,7 @@ js/export.js    mmCIF writer, profile import/export
 js/taxonomy.js  NCBI Taxonomy suggest / details (cached, rate-limited)
 js/predict.js   predictive fill (modes, confidence, provenance)
 js/checks.js    EMDB-derived cross-field checks
+js/boot.js      plain script: reload once if the modules failed to load
+scripts/stamp.mjs  version stamp on every link (run before committing)
 test/           node --test
 ```

@@ -1,11 +1,11 @@
-import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js";
-import * as tax from "./taxonomy.js";
-import { checkField, fmtVoxel, gridIssues } from "./validate.js";
-import { harvestFile, readMrcHeader } from "./harvest.js";
-import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
-import { helpContent } from "./help.js";
-import { desktop, desktopPanel, rememberPaths } from "./desktop.js";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js";
+import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=511c788309";
+import * as tax from "./taxonomy.js?v=511c788309";
+import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=511c788309";
+import { harvestFile, readMrcHeader } from "./harvest.js?v=511c788309";
+import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=511c788309";
+import { helpContent } from "./help.js?v=511c788309";
+import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=511c788309";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=511c788309";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -37,8 +37,13 @@ const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const save = () => { state.updated = Date.now(); store(KEY.current, state); };
 
 // ---- boot -------------------------------------------------------------------------------
+// all modules linked (js/boot.js reloads the page once if this never runs)
+window.__emdbPredepModules = true;
+// the release stamped into index.html by scripts/stamp.mjs: data files are fetched for the same release
+const APP_VERSION = document.querySelector('meta[name="app-version"]')?.content || "";
+
 async function boot() {
-  const get = (f) => fetch(`data/${f}`).then((r) => { if (!r.ok) throw new Error(`data/${f}: ${r.status}`); return r.json(); });
+  const get = (f) => fetch(`data/${f}${APP_VERSION ? `?v=${APP_VERSION}` : ""}`).then((r) => { if (!r.ok) throw new Error(`data/${f}: ${r.status}`); return r.json(); });
   const [sections, items, links, countries, predictJson, checks] = await Promise.all([get("sections.json"), get("items.json"), get("links.json"),
     get("countries.json").catch(() => []), get("predict_sta.json").catch(() => null), get("quality_checks.json").catch(() => null)]);
   data = { sections, items: items.items, dictVersion: items.dictionary_version, links, countries, predict: loadModel(predictJson), checks };
