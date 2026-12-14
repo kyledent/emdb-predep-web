@@ -91,11 +91,18 @@ statistics: 2,481 STA entries released before 2025, prepared by emdb-sta-bfactor
   there, such as resolution method and detector mode, are only ever suggested.
 - *Prediction* in the top bar has three modes:
   - **auto-fill** (default) fills empty fields when the confidence reaches that field's threshold;
-  - **suggest only** shows a *suggest:* button under the field instead;
+  - **suggest only** fills nothing; suggestions stay in the dropdowns;
   - **off** removes predictions that haven't been confirmed.
 - A predicted value is marked *predicted ⓘ*; hover for the reason, e.g. "100%
   of 320 entries with this detector". Like an assumed value, it is **left out
   of the export until confirmed**.
+- **Every field with known values has a dropdown.** It lists up to three
+  values that EMDB entries like this one used most often (with their share),
+  then OneDep's controlled list or common values, filtered as you type. The top
+  suggestion is also the field's placeholder.
+- **Custom values are allowed in every field.** Type a value and pick "Use …",
+  or just leave the field. A value outside OneDep's controlled list gets a
+  warning, not a refusal, with the closest list entries.
 - Clearing a predicted value rejects it for this draft.
 - Values you type, take from a file or a profile are never replaced.
 - The phase plate is never predicted. It shows "usually none" instead, because

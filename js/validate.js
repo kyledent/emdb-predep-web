@@ -73,7 +73,7 @@ export function checkField(field, value, state, data) {
   }
   if (d.enum.length && !d.enum.map((e) => e.toUpperCase()).includes(String(value).toUpperCase())) {
     const near = closest(value, d.enum);
-    return { level: "warning", msg: "Not in OneDep's controlled list" + (near.length ? `; did you mean ${near.join(" / ")}?` : "") };
+    return { level: "warning", msg: "Custom value, not in OneDep's controlled list (allowed; the annotators will check it)" + (near.length ? `; did you mean ${near.join(" / ")}?` : "") };
   }
   if (item === "em_imaging.nominal_defocus_max") {
     const lo = Number(state.values["em_imaging.nominal_defocus_min"]);

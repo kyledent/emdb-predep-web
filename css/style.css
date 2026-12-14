@@ -128,3 +128,9 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .field.unconfirmed:has(.predicted) input, .field.unconfirmed:has(.predicted) select { border-color: var(--accent); }
 .suggest-chip { border-radius: 10px; background: var(--chip); border: 1px solid var(--line, #8884); padding: 0 8px; cursor: pointer; }
 .suggest-chip:hover { border-color: var(--accent); }
+.combo { display: flex; flex: 1; }
+.combo input { flex: 1; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.combo-toggle { border: 1px solid var(--line); border-left: none; background: var(--panel); border-radius: 0 6px 6px 0; padding: 0 8px; cursor: pointer; color: var(--muted); }
+.combo-head { padding: 4px 8px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-top: 1px solid var(--line); }
+.combo-head:first-child { border-top: none; }
+.suggest .opt.on { background: var(--chip); }

@@ -5,7 +5,7 @@ import { harvestFile, readMrcHeader } from "./harvest.js";
 import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js";
 import { helpContent } from "./help.js";
 import { desktop, desktopPanel, rememberPaths } from "./desktop.js";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, suggestion, usuallyNone } from "./predict.js";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -154,14 +154,6 @@ function updateFieldMsg(f, r) {
   } else {
     src.replaceChildren(...(p && !isEmpty(state.values[f.item]) && p.source !== "manual" ? ["from ", h("b", { title: p.n ? explain(p, labelOf) : null }, p.source)] : []));
   }
-  const sug = suggestion(data.predict, state, f, data);
-  if (sug) {
-    const range = sug.range ? ` · typical ${sug.range["5"]}–${sug.range["95"]}` : "";
-    src.append(" ", h("button", { class: "small suggest-chip", type: "button", title: explain(sug, labelOf) + range,
-      onclick: () => { setValue(f.item, sug.value, "EMDB suggestion", { p: sug.lb, n: sug.n, share: sug.share,
-        because: sug.because.map((b) => b.item), evidence: Object.fromEntries(sug.because.map((b) => [b.item, b.value])) }); render(); } },
-    `suggest: ${sug.value}`));
-  }
   const none = usuallyNone(data.predict, state, f);
   if (none) {
     src.append(" ", h("span", { class: "predicted", title: `${(100 * none.share).toFixed(1)}% of ${none.n.toLocaleString("en")} EMDB subtomogram-averaging entries`
@@ -205,7 +197,6 @@ function renderField(f) {
   const units = UNITS[d.units] || f.units && UNITS[f.units] || "";
   const value = state.values[f.item];
   let input;
-  const listId = `dl-${f.item.replace(/\W/g, "_")}`;
   const onText = (e) => setValue(f.item, e.target.value.trim());
   switch (f.type) {
     case "orcids":
@@ -229,14 +220,11 @@ function renderField(f) {
       break;
     }
     default:
-      if (d.enum?.length && d.enum.length <= 12) {
-        input = h("select", { onchange: onText }, h("option", { value: "" }, "—"), d.enum.map((e) => h("option", { value: e, selected: String(value).toUpperCase() === e.toUpperCase() }, e)));
-        if (value && !d.enum.map((e) => e.toUpperCase()).includes(String(value).toUpperCase())) input.append(h("option", { value, selected: true }, value));
+      if (d.enum?.length || f.suggest?.length || data.predict?.targets[f.item]) {
+        input = renderCombo(f, d, value);
       } else {
-        const opts = d.enum?.length ? d.enum : f.suggest;
-        input = h("input", { value: value ?? "", list: opts ? listId : null, type: f.type === "email" ? "email" : "text",
+        input = h("input", { value: value ?? "", type: f.type === "email" ? "email" : "text",
           inputmode: ["float", "int", "positive_int"].includes(d.type) || f.type === "float" ? "decimal" : null, onchange: onText });
-        if (opts) input = h("div", { class: "row" }, input, h("datalist", { id: listId }, opts.map((o) => h("option", { value: o }))));
       }
   }
   return h("div", { class: "field", "data-item": f.item },
@@ -244,6 +232,93 @@ function renderField(f) {
     h("div", { class: "row" }, input, units ? h("span", { class: "unit" }, units) : null),
     h("div", { class: "msg" }), h("div", { class: "src" }));
 }
+
+/**
+ * A text field with a dropdown: EMDB suggestions for this entry first, then OneDep's controlled list
+ * (or common values), filtered by what is typed. Anything else can be typed as a custom value;
+ * a value outside a controlled list gets a warning, not a refusal.
+ */
+function renderCombo(f, d, value) {
+  const list = h("div", { class: "suggest combo-list", role: "listbox", hidden: true });
+  const numeric = ["float", "int", "positive_int"].includes(d.type) || f.type === "float";
+  const sug = suggestion(data.predict, state, f, data);
+  const known = d.enum?.length ? d.enum : f.suggest || [];
+  const input = h("input", { value: value ?? "", autocomplete: "off", role: "combobox", "aria-expanded": "false",
+    placeholder: sug ? `${sug.value} (EMDB suggestion)` : known.length ? "pick or type" : "",
+    inputmode: numeric ? "decimal" : null, type: f.type === "email" ? "email" : "text" });
+  let opts = [], active = -1;
+  const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; };
+  const pick = (o) => {
+    close();
+    input.value = o.value;
+    if (o.kind === "emdb") {
+      setValue(f.item, o.value, "EMDB suggestion", { p: o.lb, n: o.n, share: o.share,
+        because: o.because.map((b) => b.item), evidence: Object.fromEntries(o.because.map((b) => [b.item, b.value])) });
+    } else setValue(f.item, o.value);
+    render();
+  };
+  const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
+  const build = (all = false) => {
+    const q = all ? "" : input.value.trim().toUpperCase();
+    const has = (v) => !q || String(v).toUpperCase().includes(q);
+    const ranked = rankedValues(data.predict, state, f, data).filter((r) => has(r.value));
+    const base = known.filter((v) => has(v) && !ranked.some((r) => same(r.value, v)));
+    const typed = input.value.trim();
+    const isKnown = [...ranked.map((r) => r.value), ...known].some((v) => same(v, typed));
+    opts = [
+      ...ranked.map((r) => ({ ...r, kind: "emdb" })),
+      ...base.slice(0, 200).map((v) => ({ value: v, kind: "list" })),
+      ...(typed && !isKnown ? [{ value: typed, kind: "custom" }] : []),
+    ];
+    const head = (t) => h("div", { class: "combo-head" }, t);
+    const rows = [];
+    opts.forEach((o, i) => {
+      const prev = opts[i - 1]?.kind;
+      if (o.kind === "emdb" && prev !== "emdb") rows.push(head("Suggested from similar EMDB entries"));
+      if (o.kind === "list" && prev !== "list") rows.push(head(d.enum?.length ? "OneDep controlled list" : "Common values"));
+      const text = o.kind === "emdb"
+        ? [h("b", {}, o.value), h("span", { class: "unit" }, ` · ${o.share < 0.01 ? "<1" : (100 * o.share).toFixed(0)}% of ${Number(o.n).toLocaleString("en")} entries`
+          + (o.because.length ? ` with ${o.because.map((b) => `${labelOf(b.item)} = ${b.value}`).join(", ")}` : ""))]
+        : o.kind === "custom"
+          ? [`Use “${o.value}”`, h("span", { class: "unit" }, d.enum?.length ? " · custom, not in OneDep's list" : " · custom value")]
+          : [o.value];
+      rows.push(h("div", { class: `opt ${i === active ? "on" : ""}`, role: "option", "data-i": String(i),
+        title: o.kind === "emdb" ? explain(o, labelOf) : null,
+        onmousedown: (ev) => { ev.preventDefault(); pick(o); } }, ...text));
+    });
+    list.replaceChildren(...rows);
+    list.hidden = !opts.length;
+    input.setAttribute("aria-expanded", String(!list.hidden));
+  };
+  input.addEventListener("focus", () => build(true));
+  input.addEventListener("input", () => { active = -1; build(); });
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (list.hidden) build(true);
+      e.preventDefault();
+      active = Math.max(0, Math.min(opts.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
+      list.querySelectorAll(".opt").forEach((el) => el.classList.toggle("on", Number(el.dataset.i) === active));
+      list.querySelector(`.opt[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && !list.hidden && active >= 0) { e.preventDefault(); pick(opts[active]); }
+    else if (e.key === "Escape") close();
+  });
+  // typed and left without picking from the list: the typed (custom or matching) value
+  input.addEventListener("change", () => setTimeout(() => {
+    if (String(state.values[f.item] ?? "") !== input.value.trim()) setValue(f.item, input.value.trim());
+  }, 160));
+  const toggle = h("button", { type: "button", class: "combo-toggle", tabindex: "-1", title: "Show suggestions and the controlled list",
+    onmousedown: (e) => { e.preventDefault(); if (list.hidden) { input.focus(); build(true); } else close(); } }, "▾");
+  return h("div", { class: "suggest-wrap combo" }, input, toggle, list);
+}
+
+// A dropdown never outlives a click elsewhere or Escape, even if it opened without taking focus
+// or its field was re-rendered while it was open.
+const closeCombos = (keep) => document.querySelectorAll(".combo-list:not([hidden])").forEach((l) => {
+  if (!keep || !l.parentElement.contains(keep)) l.hidden = true;
+});
+document.addEventListener("mousedown", (e) => closeCombos(e.target));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCombos(null); });
 
 function renderFileField(f) {
   const multiple = f.type === "maps";

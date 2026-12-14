@@ -74,17 +74,22 @@ function evidence(item, state) {
 }
 
 function topOf(t, row) {
-  if (t.type === "categorical") return row.top?.[0] ? { value: row.top[0][0], share: row.top[0][1] } : null;
+  if (t.type === "categorical") return row.top?.[0] ? { value: row.top[0][0], share: row.top[0][1], top: row.top } : null;
   return row.mode !== undefined ? { value: row.mode, share: row.mode_share, range: row.q } : null;
 }
 
 /**
  * Best prediction for one field, or null.
- * {value, lb, n, share, because: [{item, value}] , range?: {5, 50, 95}}
+ * {value, lb, n, share, because: [{item, value}] , range?: {5, 50, 95}, top?: [[value, share], ...]}
  */
 export function predictField(model, item, state, field = {}) {
+  return candidates(model, item, state, field)[0] || null;
+}
+
+/** Every prediction the statistics support for a field, most confident first. */
+function candidates(model, item, state, field = {}) {
   const t = model?.targets[item];
-  if (!t || field.predict === false) return null;
+  if (!t || field.predict === false) return [];
   const cands = [];
   const m = topOf(t, t.marginal);
   // The statistics count entries that have a value; where "none" is a common answer
@@ -113,9 +118,28 @@ export function predictField(model, item, state, field = {}) {
     const ea = lookup(a), eb = lookup(b);
     if (ea && eb) add(rows.get(`${ea.key}|${eb.key}`), [ea, eb]);
   }
-  if (!cands.length) return null;
   cands.sort((a, b) => b.lb - a.lb || b.n - a.n);
-  return cands[0];
+  return cands;
+}
+
+/**
+ * The values to list first in a field's dropdown: the most common values among EMDB entries like
+ * this one (the best evidence row's top values), in the form's spelling. Any mode but off; shown
+ * whatever the confidence, since the depositor picks. [{value, share, n, because, lb}]
+ */
+export function rankedValues(model, state, field, data, k = 3) {
+  if (!applies(model, state) || predictSettings(state).mode === "off") return [];
+  const best = predictField(model, field.item, state, field);
+  if (!best) return [];
+  const rows = best.top ? best.top : [[best.value, best.share]];
+  const out = [];
+  for (const [v, share] of rows) {
+    const value = canonical(v, field, data);
+    if (value === null || out.some((o) => o.value === value)) continue;
+    out.push({ value, share, n: best.n, lb: v === best.value ? best.lb : undefined, because: best.because, range: best.range });
+    if (out.length >= k) break;
+  }
+  return out;
 }
 
 /** The form's spelling of a predicted value; null if the field has a controlled list that lacks it. */

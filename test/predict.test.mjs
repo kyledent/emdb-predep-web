@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { applyDefaults, isUnconfirmedDefault, newState, toSpec } from "../js/model.js";
-import { applyPredictions, autoThreshold, binLabel, canonical, loadModel, normKey, predictField, predictSettings, suggestion, usuallyNone } from "../js/predict.js";
+import { applyPredictions, autoThreshold, binLabel, canonical, loadModel, normKey, predictField, predictSettings, rankedValues, suggestion, usuallyNone } from "../js/predict.js";
 import { detectorClass, qualityCheck } from "../js/checks.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), "utf8"));
@@ -155,6 +155,19 @@ test("phase plate: usually none, never predicted", () => {
   assert.equal(suggestion(data.predict, s, fieldOf("em_imaging_optics.phase_plate"), data), null);
   // presence never applies to fields that are commonly recorded
   assert.equal(usuallyNone(data.predict, s, fieldOf("em_imaging_optics.energyfilter_name")), null);
+});
+
+test("dropdown lists the most common values for entries like this one, in the dictionary's spelling", () => {
+  const f = fieldOf("em_imaging_optics.energyfilter_name");
+  const s = sta({ "em_image_recording.film_or_detector_model": "GATAN K3 BIOQUANTUM (6k x 4k)" });
+  const r = rankedValues(data.predict, s, f, data);
+  assert.ok(r.length >= 1 && r.length <= 3);
+  assert.equal(r[0].because[0].item, "em_image_recording.film_or_detector_model");
+  for (const o of r) assert.ok(data.items[f.item].enum.includes(o.value), o.value);   // canonical spelling only
+  assert.ok(r.every((o, i) => i === 0 || o.share <= r[i - 1].share));
+  // off: no suggestions anywhere
+  predictSettings(s).mode = "off";
+  assert.deepEqual(rankedValues(data.predict, s, f, data), []);
 });
 
 test("no predictions for cases without statistics", () => {

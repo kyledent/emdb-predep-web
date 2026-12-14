@@ -64,6 +64,10 @@ export function helpContent(h) {
     h("p", {}, "For subtomogram averaging, the form predicts values from EMDB entries like yours (for example microscope → voltage). ",
       "Predicted values are marked \"predicted\": hover for the reason, then Confirm, change or clear them. ",
       "Until you confirm them they are left out of the exports. Switch prediction to \"suggest only\" or \"off\" in the top bar."),
+    h("p", {}, "Each field's dropdown (click the field or ▾) lists the most common values among EMDB entries like yours first, ",
+      "with how often each was used, then OneDep's controlled list. Type to filter. ",
+      "If your value isn't listed, type it and choose \"Use …\": custom values are allowed. A value outside OneDep's list gets a warning, ",
+      "because the wwPDB annotators will check it."),
 
     h("h4", { id: "help-privacy" }, "What leaves your computer"),
     h("p", {}, "Nothing, until you upload to OneDep yourself. This page reads files locally; drafts are stored in this browser. ",
