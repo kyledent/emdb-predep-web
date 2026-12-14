@@ -1,5 +1,7 @@
 # EMDB deposition prep (web)
 
+**Use it online:** https://kyledent.github.io/emdb-predep-web/ (GitHub Pages, built from `main`).
+
 A static web page for preparing EMDB/OneDep deposition metadata before you open
 the OneDep pages. It runs entirely in your browser. Files you pick or drop are
 read locally, and only for headers and metadata. They are never uploaded. The
