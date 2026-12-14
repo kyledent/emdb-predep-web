@@ -222,6 +222,7 @@ test("STOPGAP-style half maps: filter edge named, zero mean and RELION's 999 Å 
   const exp = JSON.parse(readFileSync(new URL("fsc_stopgap_expected.json", dir)));
   const res = await halfmapFsc({ half1: file("fsc_stopgap_h1.synthetic-mrc"), half2: file("fsc_stopgap_h2.synthetic-mrc") });
   assert.equal(res.band, exp.band);
+  assert.equal(exp.band, 14);                       // as on real STOPGAP 32^3 maps (box/2 - 2)
   assert.equal(res.box, exp.box);
   res.meanRel.forEach((v, k) => assert.ok(Math.abs(v - exp.meanRel[k]) < 1e-9 && Math.sign(v) === Math.sign(exp.meanRel[k]), `meanRel ${k}`));
   const r = halfmapFindings(res, null);

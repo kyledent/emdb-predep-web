@@ -1,8 +1,8 @@
 {
- "band": 15,
+ "band": 14,
  "meanRel": [
-  -9.991681432606265e-08,
-  1.0000450445603623e-07
+  -1.0001851673235551e-07,
+  9.993977663907236e-08
  ],
  "box": 32,
  "checks": [
@@ -10,7 +10,7 @@
   "halfmaps/zero_mean"
  ],
  "messages": {
-  "fsc/band_limited": "The half maps carry no signal beyond 15.27 A (shell power falls by more than 10^8): they were low-pass filtered. FSC values beyond that are round-off, so crossings and curve-shape checks stop there. EMDB expects unfiltered half maps; its Validation Analysis will still compute its flags on the round-off. This matches STOPGAP's fixed output filter (low-pass at box/2 - 4 Fourier pixels with a soft edge, and the mean removed), which every STOPGAP half map gets: STOPGAP cannot write unfiltered half maps as it stands",
+  "fsc/band_limited": "The half maps carry no signal beyond 16.37 A (shell power falls by more than 10^8): they were low-pass filtered. FSC values beyond that are round-off, so crossings and curve-shape checks stop there. EMDB expects unfiltered half maps; its Validation Analysis will still compute its flags on the round-off. This matches STOPGAP's fixed output filter (low-pass at box/2 - 4 Fourier pixels with a soft edge, and the mean removed), which every STOPGAP half map gets: STOPGAP cannot write unfiltered half maps as it stands",
   "halfmaps/zero_mean": "Both half maps have zero mean (|sum| / sum of |values| = 1.0e-07, 1.0e-07): the zero-frequency (DC) term was removed, as STOPGAP's output filter does. The FSC here is unaffected (it starts at shell 1). The two leftover DC terms have opposite signs (or one is exactly zero), so RELION's postprocess without a mask sees an FSC of -1 at shell 0, writes an all-zero map and reports 999 A (also when it rejects a mask and falls back to unmasked). Use a mask with --force_mask, or for an unmasked run add the same constant to both halves (never before masking)"
  },
  "note": "STOPGAP-style output filter, DC removed. From scripts/make_web_fixtures.py in emdb-predep."
