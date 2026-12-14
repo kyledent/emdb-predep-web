@@ -167,9 +167,14 @@ export function bandLimitShell(power) {
 export function dipBand(fsc, t = 0.143) {
   if (!hasDip(fsc, t)) return null;
   const lo = fsc.findIndex((v) => v < t);
-  const back = lo + fsc.slice(lo).findIndex((v) => v >= t);
-  return [lo + 1, back];
+  const rec = lo + fsc.slice(lo).findIndex((v) => v > t + DIP_MARGIN);
+  let hi = lo;
+  for (let k = lo; k < rec; k++) if (fsc[k] < t) hi = k;
+  return [lo + 1, hi + 1];
 }
+
+/** Dip-band null at or above this in a dip shell: (m - n) / (1 - n) is ill-conditioned, the dip untestable. */
+export const DIP_NULL_MAX = 0.8;
 
 /** Crossing / claimed-resolution warnings for the headline curve (same as the CLI's _curve_findings). */
 function curveWarnings(F, s, claimed, nyq, label, tolerance, band) {
@@ -216,7 +221,7 @@ export function halfmapFindings(res, claimed, tolerance = 0.1) {
     if (res.dip && curves.dipNull) {
       const [lo, hi] = res.dip;
       for (let i = lo - 1; i < hi; i++) { const m = curves.masked[i], nn = curves.dipNull[i]; curves.tested[i] = nn < 1 ? (m - nn) / (1 - nn) : 0; }
-      label += `; dip shells ${lo}-${hi} tested by randomising only them`;
+      label += `; dip shells ${lo}-${hi} tested by randomising only them`;   // (same label as the CLI)
     }
     fsc = curves.tested;
   }
@@ -239,7 +244,15 @@ export function halfmapFindings(res, claimed, tolerance = 0.1) {
     s.dip = hasDip(t);
     s.dip_relion_curve = hasDip(curves.corrected.slice(0, n));
     s.res_0143_last = lastCrossing(F, t);
-    if (res.dip && s.dip && !s.dip_relion_curve) {
+    s.dip_testable = true;
+    if (res.dip && curves.dipNull) {
+      const [lo, hi] = res.dip, worst = Math.max(...curves.dipNull.slice(lo - 1, hi));
+      if (worst >= DIP_NULL_MAX) {
+        s.dip_testable = false; s.dip = null;
+        out.push({ level: "warning", check: "mask/dip_untestable", message: `The unmasked FSC dips below 0.143 at ${(1 / res.freq[lo - 1]).toFixed(1)}-${(1 / res.freq[hi - 1]).toFixed(1)} Å, but with this mask randomising only those shells still leaves an FSC of ${worst.toFixed(2)} there: the mask itself makes the dip shells correlate, so whether the dip is real cannot be tested. The mask is too tight; use a wider or softer one, or the unmasked FSC.` });
+      }
+    }
+    if (res.dip && s.dip_testable && s.dip && !s.dip_relion_curve) {
       const [lo, hi] = res.dip;
       out.push({ level: "warning", check: "mask/dip_hidden", message: `The unmasked FSC dips below 0.143 at ${(1 / res.freq[lo - 1]).toFixed(1)}-${(1 / res.freq[hi - 1]).toFixed(1)} Å. The mask makes the dip disappear, but randomising only those shells shows the masked FSC there comes from stronger shells leaking through the mask: the dip is real and the mask only hides it.` });
     }

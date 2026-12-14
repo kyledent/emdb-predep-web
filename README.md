@@ -30,8 +30,9 @@ organisms (see below).
   CLI) and checks the mask: hard or sharp edge, touching the box, density left
   outside, mask-induced correlation. Low-pass filtered half maps are detected
   from the shell power (crossings stop at the filter edge), and an early dip in
-  the unmasked FSC is tested for each mask by randomising only the dip shells,
-  so a mask cannot hide a real dip.
+  the unmasked FSC is tested for each mask by randomising only the dip shells
+  (10 draws averaged, adjustable), so a mask cannot hide a real dip; masks too
+  tight for that test are reported as such.
   A spherical mask radius search (same as `emdb-predep fsc-mask-search`) gives
   a table and plot of corrected FSCs for soft spheres of growing radius, with
   first and last 0.143 crossings and whether the curve dips and recovers. Nothing

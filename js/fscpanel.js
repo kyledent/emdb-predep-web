@@ -1,7 +1,7 @@
 // "Compute FSC here" panel under the half-map field. The half maps are read from disk by a
 // background worker (js/fscworker.js) in this browser; nothing is uploaded.
-import { BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=c1841b9de9";
-import { describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=c1841b9de9";
+import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=339a8745aa";
+import { describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=339a8745aa";
 
 export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels: fine, but takes a while
 export const MAX_BYTES = 0.9e9;        // ~420^3 unmasked, ~380^3 with a mask: beyond this browsers tend to run out of memory
@@ -66,7 +66,7 @@ export function renderFscPanel(ctx) {
     box.append(h("div", { class: "msg warning" }, pairProblem(halves, state)));
   } else if (halves.length === 2) {
     const voxels = hd?.dims ? hd.dims.reduce((a, b) => a * b, 1) : null;
-    const need = voxels ? voxels * BYTES_PER_VOXEL + (maskFile ? voxels * 4 : 0) : null;
+    const need = voxels ? voxels * BYTES_PER_VOXEL + (maskFile ? voxels * MASK_BYTES_PER_VOXEL : 0) : null;
     if (need && need > MAX_BYTES) {
       box.append(h("div", { class: "msg warning" }, `These half maps are ${hd.dims.join("×")} voxels: computing the FSC here would need about ${mb(need)} of memory, `,
         "more than a browser reliably gets. Run ", h("code", {}, "emdb-predep check"), " (or the desktop app) instead."));
@@ -76,10 +76,11 @@ export function renderFscPanel(ctx) {
         saved ? "Recompute FSC" : "Compute FSC from the half maps");
       box.append(h("div", { class: "row" }, go, " ",
         h("label", { class: "small", title: maskFile ? "" : "pick a mask under Masks to also get a masked FSC" }, useMask,
-          maskFile ? `also masked, with ${maskFile.name}` : "masked (pick a mask under Mask(s) below)")),
+          maskFile ? `also masked, with ${maskFile.name}` : "masked (pick a mask under Mask(s) below)"), " ", drawsInput(ctx)),
         h("div", { class: "msg info" }, "Read from disk and computed in this browser; nothing is uploaded.",
           need ? ` Needs about ${mb(need)} of memory${voxels > WARN_VOXELS || (maskFile && voxels > 220 ** 3) ? " and may take a few minutes" : ""}.` : "",
-          maskFile ? " With a mask it also computes the phase-randomised masked FSC, to correct for the mask (about 2.5× the time)." : ""));
+          maskFile ? " With a mask it also computes the phase-randomised masked FSC, to correct for the mask (about 2.5× the time)." : "",
+          maskFile ? ` If the unmasked FSC dips early, each dip-test draw adds about one more masked FSC (${draws} draws, set above).` : ""));
     }
     if (!(need && need > MAX_BYTES)) box.append(searchControls(ctx, halves, voxels));
   } else if (halves.length > 2) {
@@ -127,14 +128,23 @@ function searchControls(ctx, halves, voxels) {
   const go = h("button", { type: "button", onclick: () => {
     const list = radii.value.trim() ? parseRadii(radii.value) : null;
     if (list === undefined) { alertIn(ctx, "Radii: give numbers in Å separated by commas (30, 45, 60) or start:stop:step (30:90:10)."); return; }
-    start(ctx, halves, null, { radii: list, edge: Math.max(0, Number(edge.value) || 0), center: center.value });
+    start(ctx, halves, null, { radii: list, edge: Math.max(0, Number(edge.value) || 0), center: center.value, draws });
   } }, "Mask radius search");
   return h("details", { class: "fsc-search" }, h("summary", {}, "Spherical mask radius search"),
     h("div", { class: "msg info" }, "Computes the phase-randomisation corrected FSC with soft spheres of growing radius, to see how much masking the ",
       "resolution depends on and whether a dip in the FSC goes away. Same as ", h("code", {}, "emdb-predep fsc-mask-search"), "."),
     h("div", { class: "row" }, h("label", { class: "small" }, "edge (Å) ", edge), " ", h("label", { class: "small" }, "centre ", center), " ",
-      h("label", { class: "small" }, "radii (Å) ", radii), " ", go),
-    need ? h("div", { class: "msg info" }, `Needs about ${mb(need)} of memory; each radius takes about as long as one masked FSC.`) : null);
+      h("label", { class: "small" }, "radii (Å) ", radii), " ", drawsInput(ctx), " ", go),
+    need ? h("div", { class: "msg info" }, `Needs about ${mb(need)} of memory; each radius takes about as long as one masked FSC, `,
+      `plus one more per dip-test draw if the unmasked FSC dips early.`) : null);
+}
+
+/** Randomisations averaged for the early-dip test (shared by the FSC and the radius search). */
+let draws = DIP_NULL_DRAWS;
+function drawsInput(ctx) {
+  return ctx.h("label", { class: "small", title: "If the unmasked FSC dips early, the dip shells are tested for each mask by randomising only them; this many independent randomisations are averaged (the CLI uses 10). Fewer is faster but noisier on small boxes." },
+    "dip-test draws ", ctx.h("input", { type: "number", min: 1, max: 50, step: 1, value: draws, class: "num", "aria-label": "dip-test draws",
+      onchange: (e) => { draws = Math.min(50, Math.max(1, Math.round(Number(e.target.value)) || DIP_NULL_DRAWS)); e.target.value = draws; } }));
 }
 
 /** "30, 45" or "30:90:10" → numbers; undefined if malformed. */
@@ -163,12 +173,13 @@ function searchResults(ctx, saved, claimed) {
       saved.randShell ? `, phases randomised from ${(1 / saved.freq[saved.randShell - 1]).toFixed(1)} Å (as RELION)` : ", nothing randomised (the unmasked FSC stays above 0.8)"),
     saved.band ? h("div", { class: "msg warning" }, `The half maps are low-pass filtered: no signal beyond ${(1 / saved.freq[saved.band - 1]).toFixed(2)} Å, so crossings stop there ("beyond the band limit").`) : null,
     saved.dip ? h("div", { class: "msg info" }, `The unmasked FSC dips in shells ${saved.dip[0]}–${saved.dip[1]} (${(1 / saved.freq[saved.dip[0] - 1]).toFixed(1)}–${(1 / saved.freq[saved.dip[1] - 1]).toFixed(1)} Å). `,
-      "For each mask those shells are tested by randomising only them: a dip counts as removed only if the masked FSC there beats what leaks in through the mask from stronger shells.") : null,
+      `For each mask those shells are tested by randomising only them (${saved.draws || 1} draws averaged): a dip counts as removed only if the masked FSC there beats what leaks in through the mask from stronger shells. `,
+      "\"untestable\" means the mask is so tight that the shells still correlate after randomising them, so the test cannot decide.") : null,
     h("table", { class: "fsc-table" },
       h("thead", {}, tr(["radius (Å)", "inside", "0.143", "0.143 last", "dip", "½-bit", "0.5", "uncorrected 0.143", "flags"])),
       h("tbody", {}, tr(["unmasked", "", f(u.res_0143), f(u.res_0143_last), u.dip ? "yes" : "no", f(u.res_halfbit), f(u.res_05), "", ""], "unm"),
         ...table.rows.map((r) => tr([r.radius.toFixed(1), `${(100 * r.mask.fraction_inside).toFixed(1)}%`, f(r.res_0143), f(r.res_0143_last),
-          r.dip ? "yes" : "no", f(r.res_halfbit), f(r.res_05), f(r.res_0143_uncorrected), r.flags.join(" ")], r.flags.length ? "flagged" : null)))),
+          r.dip == null ? "untestable" : r.dip ? "yes" : "no", f(r.res_halfbit), f(r.res_05), f(r.res_0143_uncorrected), r.flags.join(" ")], r.flags.length ? "flagged" : null)))),
     h("div", { class: "msg info" }, "0.143 is the first crossing, which is what EMDB's Validation Analysis reports (for the unmasked curve); ",
       "0.143 last is where the FSC finally stays below; dip means the curve climbs back above 0.243 after its first crossing. ",
       "Flags are the same mask checks as above (hover a curve for its radius)."),
@@ -191,7 +202,7 @@ function pairProblem([a, b], state) {
 
 function start(ctx, [half1, half2], mask, search = null) {
   const { state } = ctx;
-  const worker = new Worker(new URL("./fscworker.js?v=c1841b9de9", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./fscworker.js?v=339a8745aa", import.meta.url), { type: "module" });
   run = { worker, stage: "starting", value: 0 };
   const notes = [];
   worker.onmessage = ({ data: m }) => {
@@ -208,14 +219,14 @@ function start(ctx, [half1, half2], mask, search = null) {
     const r5 = (v) => v.map((x) => +x.toFixed(5));
     if (search) {
       state.headers[SEARCH] = { files: [half1.name, half2.name], when: Date.now(), edge: res.edge, center: res.center, centerMode: search.center,
-        freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, curves: { unmasked: r5(res.curves.unmasked) },
+        freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, draws: res.draws, curves: { unmasked: r5(res.curves.unmasked) },
         rows: res.rows.map((row) => ({ radius: row.radius, mask: row.mask, curves: Object.fromEntries(Object.entries(row.curves).map(([k, v]) => [k, r5(v)])) })) };
       ctx.save(); ctx.render();
       for (const n of notes) alertIn(ctx, n);
       return;
     }
     state.headers[SAVED] = { files: [half1.name, half2.name], maskName: res.curves.masked ? mask.name : null, when: Date.now(),
-      freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, mask: res.mask,
+      freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, draws: res.draws, mask: res.mask,
       curves: Object.fromEntries(Object.entries(res.curves).map(([k, v]) => [k, v.map((x) => +x.toFixed(5))])) };
     const r = halfmapFindings(state.headers[SAVED], null);
     if (r.summary) state.headers.fsc = { source: `half maps (computed here, ${r.label})`, ...r.summary };
@@ -223,7 +234,7 @@ function start(ctx, [half1, half2], mask, search = null) {
     for (const n of notes) alertIn(ctx, n);
   };
   worker.onerror = (e) => { worker.terminate(); run = null; ctx.render(); alertIn(ctx, e.message || "The FSC worker failed to start"); };
-  worker.postMessage({ half1, half2, mask, search });
+  worker.postMessage({ half1, half2, mask, search, draws });
   ctx.render();
 }
 

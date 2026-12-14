@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { beyondShell, fft3d, fscPacked, halfmapFsc, hash32, headerProblem, ifft3d, inShells, makeFft, maskSearch, randomizePacked, readHeader, readMapInto } from "../js/fsccompute.js";
-import { bandLimitShell, countPeaks, halfmapFindings, maskSearchRows, shapeMetrics } from "../js/fsc.js";
+import { bandLimitShell, countPeaks, dipBand, halfmapFindings, maskSearchRows, shapeMetrics } from "../js/fsc.js";
 
 const dir = new URL("./fixtures/", import.meta.url);
 const file = (n) => new File([readFileSync(new URL(n, dir))], n);
@@ -79,6 +79,7 @@ for (const [name, exp] of SETS) {
     assert.equal(res.randShell, exp.randShell);
     assert.equal(res.band, exp.band);
     assert.deepEqual(res.dip, exp.dip);
+    assert.equal(res.draws, exp.draws);
     nearAll(res.curves.unmasked, exp.unmasked, "unmasked");
     nearAll(res.curves.masked, exp.masked, "masked");
     nearAll(res.curves.random, exp.random, "phase-randomised masked");
@@ -102,6 +103,7 @@ for (const [name, exp] of SETS) {
       assert.equal(res.randShell, e.randShell);
       assert.equal(res.band, e.band);
       assert.deepEqual(res.dip, e.dip);
+      assert.equal(res.draws, e.draws);
       const t = maskSearchRows(res, exp.claimed);
       for (const k of ["res_0143", "res_0143_last", "res_05", "res_halfbit", "res_threesigma"]) near(t.unmasked[k], e.unmasked[k], `${center} unmasked ${k}`, RES_TOL);
       assert.equal(t.unmasked.dip, e.unmasked.dip);
@@ -116,6 +118,7 @@ for (const [name, exp] of SETS) {
         for (const k of ["res_0143", "res_0143_last", "res_05", "res_halfbit", "res_threesigma", "res_0143_uncorrected"]) near(row[k], x[k], `${w} ${k}`, RES_TOL);
         assert.equal(row.dip, x.dip, `${w} dip`);
         assert.equal(row.dip_relion_curve, x.dip_relion_curve, `${w} dip (RELION curve)`);
+        assert.equal(row.dip_testable, x.dip_testable, `${w} dip testable`);
         for (const k of ["fraction_inside", "soft_voxels", "boundary_voxels", "max_on_box_faces"]) near(row.mask[k], x.mask[k], `${w} mask ${k}`, 1e-9);
         assert.deepEqual(row.flags, x.flags, w);
       });
@@ -125,10 +128,30 @@ for (const [name, exp] of SETS) {
 
 test("the dip fixture exercises every new path", () => {
   assert.equal(dipExpected.band, 14);
-  assert.deepEqual(dipExpected.dip, [3, 7]);
-  assert.ok(dipExpected.checks.includes("fsc/band_limited"));
-  assert.ok(dipExpected.search.box.rows.some((r) => r.flags.includes("mask/dip_hidden")));
+  assert.deepEqual(dipExpected.dip, [4, 8]);
+  assert.equal(dipExpected.draws, 10);
+  assert.ok(dipExpected.checks.includes("fsc/band_limited") && dipExpected.checks.includes("mask/dip_untestable"));
+  const rows = dipExpected.search.box.rows;
+  assert.ok(rows.some((r) => r.dip === null && r.flags.includes("mask/dip_untestable")) && rows.some((r) => r.dip === true && r.dip_testable));
   assert.ok(bandLimitShell(dipExpected.power) === 14 && bandLimitShell(expected.power) === null);
+});
+
+test("dipBand spans repeated notches up to the recovery, as the CLI's", () => {
+  assert.deepEqual(dipBand([0.95, 0.889, 0.067, 0.242, 0.009, 0.218, 0.836, 0.5, 0.1]), [3, 5]);
+  assert.deepEqual(dipBand([1, 0.9, 0.1, 0.05, 0.6, 0.5, 0.1, 0.0]), [3, 4]);
+  assert.equal(dipBand([1, 0.5, 0.1, 0.2, 0.0]), null);
+});
+
+test("dip-null draws differ from each other and keep the maps real", () => {
+  const nx = 8, ny = 9, nz = 10, n = nx * ny * nz;
+  const base = Float32Array.from({ length: n }, (_, k) => Math.sin(k * 0.37) + Math.cos(k * 1.3));
+  const one = (d) => { const re = Float32Array.from(base), im = Float32Array.from(base, (v) => -v);
+    fft3d(re, im, nx, ny, nz); randomizePacked(re, im, nx, ny, nz, [1, 1, 1], inShells(1, 3), [3, 4], d); ifft3d(re, im, nx, ny, nz); return re; };
+  const a = one(0), b = one(1);
+  assert.ok(a.some((v, k) => Math.abs(v - b[k]) > 1e-3));
+  assert.deepEqual(one(1), b);
+  // first voxel's draw-1 hash equals the CLI's rule hash32(hash32(seed) + 0x9E3779B9)
+  assert.equal(hash32((hash32(3) + 0x9e3779b9) >>> 0), hash32((hash32(3) + (Math.imul(1, 0x9e3779b9) >>> 0)) >>> 0));
 });
 
 test("random phases keep the randomised maps real (Hermitian); RELION's boundary is radius >= shell", () => {
@@ -186,4 +209,11 @@ test("the worker imports only names fsccompute.js exports", async () => {
   const mod = await import("../js/fsccompute.js");
   for (const n of names) assert.equal(typeof mod[n], "function", n);
   assert.ok(/data\.search \? await maskSearch/.test(src));
+});
+
+test("radius search gives the same dip null whether the null maps are cached or remade per radius", async () => {
+  const files = { half1: file("fsc_dip_h1.synthetic-mrc"), half2: file("fsc_dip_h2.synthetic-mrc") };
+  const opts = { radii: [20], edge: 4, draws: 3 };
+  const a = await maskSearch(files, opts), b = await maskSearch(files, { ...opts, cacheBytes: 0 });
+  assert.deepEqual(b.rows[0].curves.dipNull, a.rows[0].curves.dipNull);
 });

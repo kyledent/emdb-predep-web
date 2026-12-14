@@ -1,6 +1,6 @@
 // Field validation, mirroring emdb_predep.metadata.spec (same ranges via sections.json).
-import { fieldActive, isEmpty, isRequired, isUnconfirmedDefault } from "./model.js?v=c1841b9de9";
-import { qualityCheck } from "./checks.js?v=c1841b9de9";
+import { fieldActive, isEmpty, isRequired, isUnconfirmedDefault } from "./model.js?v=339a8745aa";
+import { qualityCheck } from "./checks.js?v=339a8745aa";
 
 const NUMERIC = new Set(["float", "int", "positive_int", "float-range", "int-range"]);
 

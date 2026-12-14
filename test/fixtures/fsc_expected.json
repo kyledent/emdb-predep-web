@@ -84,6 +84,7 @@
   "max_on_box_faces": 0.0,
   "density_outside": null
  },
+ "draws": null,
  "summary": {
   "res_0143": null,
   "res_05": 4.232713829901355,
@@ -114,6 +115,7 @@
    "randShell": 4,
    "band": null,
    "dip": null,
+   "draws": null,
    "unmasked": {
     "res_0143": 3.058392296093308,
     "res_0143_last": 3.058392296093308,
@@ -131,6 +133,7 @@
      "res_threesigma": null,
      "res_0143_last": null,
      "dip": false,
+     "dip_testable": true,
      "dip_relion_curve": false,
      "res_0143_uncorrected": null,
      "mask": {
@@ -196,6 +199,7 @@
      "res_threesigma": null,
      "res_0143_last": null,
      "dip": false,
+     "dip_testable": true,
      "dip_relion_curve": false,
      "res_0143_uncorrected": null,
      "mask": {
@@ -261,6 +265,7 @@
      "res_threesigma": null,
      "res_0143_last": null,
      "dip": false,
+     "dip_testable": true,
      "dip_relion_curve": false,
      "res_0143_uncorrected": null,
      "mask": {
@@ -327,6 +332,7 @@
      "res_threesigma": null,
      "res_0143_last": null,
      "dip": false,
+     "dip_testable": true,
      "dip_relion_curve": false,
      "res_0143_uncorrected": 2.9756672887600812,
      "mask": {
@@ -396,6 +402,7 @@
    "randShell": 4,
    "band": null,
    "dip": null,
+   "draws": null,
    "unmasked": {
     "res_0143": 3.058392296093308,
     "res_0143_last": 3.058392296093308,
@@ -413,6 +420,7 @@
      "res_threesigma": 23.399999141693115,
      "res_0143_last": null,
      "dip": false,
+     "dip_testable": true,
      "dip_relion_curve": false,
      "res_0143_uncorrected": null,
      "mask": {
@@ -478,6 +486,7 @@
      "res_threesigma": null,
      "res_0143_last": null,
      "dip": false,
+     "dip_testable": true,
      "dip_relion_curve": false,
      "res_0143_uncorrected": null,
      "mask": {
@@ -544,6 +553,7 @@
      "res_threesigma": null,
      "res_0143_last": null,
      "dip": false,
+     "dip_testable": true,
      "dip_relion_curve": false,
      "res_0143_uncorrected": null,
      "mask": {
@@ -610,6 +620,7 @@
      "res_threesigma": null,
      "res_0143_last": null,
      "dip": false,
+     "dip_testable": true,
      "dip_relion_curve": false,
      "res_0143_uncorrected": 2.937809546230032,
      "mask": {

@@ -5,7 +5,7 @@
 // Memory: both half maps are packed into ONE complex volume (half1 real, half2 imaginary), so
 // one 3D FFT gives both transforms: F1(k) = (Z(k) + conj Z(-k)) / 2, F2(k) = (Z(k) - conj Z(-k)) / 2i.
 // That is 8 bytes per voxel, plus one map's raw data (≤ 4 bytes per voxel) while reading.
-import { bandLimitShell, dipBand } from "./fsc.js?v=c1841b9de9";
+import { bandLimitShell, dipBand } from "./fsc.js?v=339a8745aa";
 
 export const BYTES_PER_VOXEL = 12;
 
@@ -237,13 +237,14 @@ export function hash32(x) {
  * shell = rounded FSC shell), keeping amplitudes and Hermitian symmetry, so the inverse transform
  * gives real randomised half maps (half 1 in re, half 2 in im).
  * Random phase of voxel k: 2*pi*u(canon*4 + seed), canon = min(index of k, index of -k), negated
- * for the non-canonical member; 0 or pi when k = -k. Same rule as the CLI (random_phases).
+ * for the non-canonical member; 0 or pi when k = -k; for draw d > 0, u = hash32(u + d * 0x9E3779B9)
+ * (independent draws for the dip null). Same rule as the CLI (random_phases).
  */
-export function randomizePacked(re, im, nx, ny, nz, spacing, select, seeds = [1, 2]) {
+export function randomizePacked(re, im, nx, ny, nz, spacing, select, seeds = [1, 2], draw = 0) {
   const [sx, sy, sz] = spacing;
   const dk = 1 / Math.min(nz * sz, ny * sy, nx * sx);
   const vz = 1 / (nz * sz), vy = 1 / (ny * sy), vx = 1 / (nx * sx);
-  const TWO_PI = 2 * Math.PI;
+  const TWO_PI = 2 * Math.PI, dg = Math.imul(draw, 0x9e3779b9) >>> 0;
   for (let z = 0; z < nz; z++) {
     const kz = freqIndex(z, nz) * vz, zm = (nz - z) % nz;
     for (let y = 0; y < ny; y++) {
@@ -258,7 +259,9 @@ export function randomizePacked(re, im, nx, ny, nz, spacing, select, seeds = [1,
         const ar = (zr + cr) / 2, ai = (zi + ci) / 2;              // F1(p)
         const br = (zi - ci) / 2, bi = -(zr - cr) / 2;             // F2(p)
         const amA = Math.hypot(ar, ai), amB = Math.hypot(br, bi);
-        const u1 = hash32(p * 4 + seeds[0]) / 4294967296, u2 = hash32(p * 4 + seeds[1]) / 4294967296;
+        let h1 = hash32(p * 4 + seeds[0]), h2 = hash32(p * 4 + seeds[1]);
+        if (draw) { h1 = hash32(h1 + dg); h2 = hash32(h2 + dg); }
+        const u1 = h1 / 4294967296, u2 = h2 / 4294967296;
         let pa, pb;
         if (p === q) { pa = u1 < 0.5 ? Math.PI : 0; pb = u2 < 0.5 ? Math.PI : 0; } else { pa = TWO_PI * u1; pb = TWO_PI * u2; }
         const Ar = amA * Math.cos(pa), Ai = amA * Math.sin(pa), Br = amB * Math.cos(pb), Bi = amB * Math.sin(pb);
@@ -328,8 +331,8 @@ function plan(u) {
 }
 
 /** Randomise the packed transform `re, im` (both halves), inverse-transform: two real randomised maps. */
-function randomised(re, im, nx, ny, nz, spacing, select, seeds, stage) {
-  randomizePacked(re, im, nx, ny, nz, spacing, select, seeds);
+function randomised(re, im, nx, ny, nz, spacing, select, seeds, stage, draw = 0) {
+  randomizePacked(re, im, nx, ny, nz, spacing, select, seeds, draw);
   ifft3d(re, im, nx, ny, nz, stage);
 }
 
@@ -340,12 +343,15 @@ function randomised(re, im, nx, ny, nz, spacing, select, seeds, stage) {
  *   2. phases randomised at radius >= the shell where the unmasked FSC drops below 0.8 (RELION's
  *      rule), inverse FFT, mask applied, FSC of the randomised masked maps
  *   3. if the unmasked FSC dips early and recovers: phases randomised in the dip shells only,
- *      masked, FSC (the dip-band null)
+ *      masked, FSC (the dip-band null), averaged over `draws` independent randomisations (default 10)
  *   4. masked FSC
  * The corrected and dip-tested curves are computed in js/fsc.js (halfmapFindings).
  * post receives {type: "progress", stage, value} and {type: "note", text} messages.
  */
-export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
+export const DIP_NULL_DRAWS = 10;
+
+export async function halfmapFsc({ half1, half2, mask, draws = DIP_NULL_DRAWS }, post = () => {}) {
+  draws = Math.max(1, Math.round(draws) || 1);
   const h1 = await readHeader(half1), h2 = await readHeader(half2);
   const bad = headerProblem(h1, h2);
   if (bad) throw new Error(bad);
@@ -358,7 +364,7 @@ export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
   }
   let steps = m ? 3 : 1, step = 0;
   const stage = (s, frac) => post({ type: "progress", stage: s, value: Math.min(1, (step + frac) / steps) });
-  const result = { nx, ny, nz, spacing, curves: {}, randShell: null, band: null, dip: null, mask: null };
+  const result = { nx, ny, nz, spacing, curves: {}, randShell: null, band: null, dip: null, mask: null, draws: null };
 
   const re = new Float32Array(n), im = new Float32Array(n);
   const readBoth = async (mul, what) => {
@@ -376,7 +382,8 @@ export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
   result.power = u.power;
   Object.assign(result, plan(u));
   if (!m) return result;
-  if (result.dip) steps = 4;
+  let ta = null, tb = null;
+  if (result.dip) { steps = 3 + draws; result.draws = draws; ta = Float32Array.from(re); tb = Float32Array.from(im); }
 
   // 2. phase-randomised (RELION's rule), masked; re/im still hold the unmasked transform
   step = 1;
@@ -385,14 +392,20 @@ export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
     for (let k = 0; k < n; k++) { re[k] *= m[k]; im[k] *= m[k]; }
     result.curves.random = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (randomised, masked)", 0.45 + 0.55 * f)).fsc;
   }
-  // 3. dip-band null
+  // 3. dip-band null, averaged over the draws (from a copy of the unmasked transform)
   if (result.dip) {
-    step = 2;
-    await readBoth(null, " (dip test)");
-    fft3d(re, im, nx, ny, nz, (f) => stage("Fourier transform (dip test)", 0.1 + 0.3 * f));
-    randomised(re, im, nx, ny, nz, spacing, inShells(...result.dip), [3, 4], (f) => stage("inverse transform (dip test)", 0.4 + 0.3 * f));
-    for (let k = 0; k < n; k++) { re[k] *= m[k]; im[k] *= m[k]; }
-    result.curves.dipNull = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (dip test, masked)", 0.7 + 0.3 * f)).fsc;
+    let sum = null;
+    for (let d = 0; d < draws; d++) {
+      step = 2 + d;
+      const what = `dip test ${d + 1}/${draws}`;
+      re.set(ta); im.set(tb);
+      randomised(re, im, nx, ny, nz, spacing, inShells(...result.dip), [3, 4], (f) => stage(`inverse transform (${what})`, 0.5 * f), d);
+      for (let k = 0; k < n; k++) { re[k] *= m[k]; im[k] *= m[k]; }
+      const c = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage(`Fourier transform (${what}, masked)`, 0.5 + 0.5 * f)).fsc;
+      sum = sum ? sum.map((v, k) => v + c[k]) : c.slice();
+    }
+    result.curves.dipNull = sum.map((v) => v / draws);
+    ta = tb = null;
   }
   // 4. masked
   step = steps - 1;
@@ -403,7 +416,9 @@ export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
 
 // ---- spherical mask radius search (same as emdb_predep.fsc.mask_radius_search) --------------
 
-export const SEARCH_BYTES_PER_VOXEL = 36;   // half maps, randomised + dip-test half maps, work pair, mask: 9 float32 volumes
+export const SEARCH_BYTES_PER_VOXEL = 44;   // half maps, randomised, unmasked transform + one dip-null pair (dip test), work pair, mask: 11 float32 volumes
+export const MASK_BYTES_PER_VOXEL = 12;     // the mask, plus a copy of the unmasked transform for the dip test
+const NULL_CACHE_BYTES = 512 * 2 ** 20;     // keep all dip-null map pairs in memory up to this, else remake them per radius
 
 /** Centre voxel [z, y, x] as RELION takes it: n // 2. */
 export const boxCenter = (nx, ny, nz) => [Math.floor(nz / 2), Math.floor(ny / 2), Math.floor(nx / 2)];
@@ -453,7 +468,7 @@ export function defaultRadii(nx, ny, nz, spacing, edge, n = 8) {
  * Corrected masked FSC for soft spherical masks of growing radius. The randomised half maps (RELION's
  * rule, and the dip-band null when the unmasked FSC dips) are made once and reused for every radius,
  * as the CLI does. opts: {radii (Å, or null for defaultRadii), edge (Å, default 6),
- * center: "box" | "density" | [z, y, x]}.
+ * center: "box" | "density" | [z, y, x], draws (dip-null randomisations averaged, default 10)}.
  */
 export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
   const h1 = await readHeader(half1), h2 = await readHeader(half2);
@@ -462,6 +477,7 @@ export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
   const { nx, ny, nz, spacing } = h1, n = nx * ny * nz;
   const edge = opts.edge ?? 6;
   const radii = opts.radii?.length ? opts.radii : defaultRadii(nx, ny, nz, spacing, edge);
+  const draws = Math.max(1, Math.round(opts.draws ?? DIP_NULL_DRAWS) || 1);
   const steps = 1 + radii.length;
   let step = 0;
   const stage = (s, frac) => post({ type: "progress", stage: s, value: (step + frac) / steps });
@@ -475,15 +491,25 @@ export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
   let ra = Float32Array.from(a), rb = Float32Array.from(b);
   const u = fscPacked(ra, rb, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.3 * f));
   const { band, randShell, dip } = plan(u);
-  let na = null, nb = null;
+  let ta = null, tb = null, cache = null;
+  const nullPair = (d, into, stg) => {   // draw d of the dip-band null maps, from the unmasked transform
+    into[0].set(ta); into[1].set(tb);
+    randomised(into[0], into[1], nx, ny, nz, spacing, inShells(...dip), [3, 4], stg, d);
+    return into;
+  };
   if (dip) {   // the dip-band null needs the unmasked transform too: copy it before randomising
-    na = Float32Array.from(ra); nb = Float32Array.from(rb);
-    randomised(na, nb, nx, ny, nz, spacing, inShells(...dip), [3, 4], (f) => stage("inverse transform (dip test)", 0.4 + 0.3 * f));
+    ta = Float32Array.from(ra); tb = Float32Array.from(rb);
+    if (draws * 2 * n * 4 <= (opts.cacheBytes ?? NULL_CACHE_BYTES)) {
+      cache = Array.from({ length: draws }, (_, d) => nullPair(d, [new Float32Array(n), new Float32Array(n)],
+        (f) => stage(`inverse transform (dip test ${d + 1}/${draws})`, 0.4 + (0.3 * (d + f)) / draws)));
+      ta = tb = null;
+    }
   }
   if (randShell) randomised(ra, rb, nx, ny, nz, spacing, beyondShell(randShell), [1, 2], (f) => stage("inverse transform (randomised maps)", 0.7 + 0.3 * f));
   else ra = rb = null;
 
   const wr = new Float32Array(n), wi = new Float32Array(n), m = new Float32Array(n);
+  const spare = dip && !cache ? [new Float32Array(n), new Float32Array(n)] : null;
   const pass = (x, y, what, f0, f1) => {
     for (let k = 0; k < n; k++) { wr[k] = x[k] * m[k]; wi[k] = y[k] * m[k]; }
     return fscPacked(wr, wi, nx, ny, nz, spacing, (f) => stage(what, f0 + (f1 - f0) * f)).fsc;
@@ -492,10 +518,19 @@ export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
   for (const radius of radii) {
     step++;
     sphericalMask(m, nx, ny, nz, spacing, radius, edge, center);
-    const curves = { masked: pass(a, b, `radius ${radius} Å: masked FSC`, 0, 0.34) };
-    if (ra) curves.random = pass(ra, rb, `radius ${radius} Å: phase-randomised masked FSC`, 0.34, 0.67);
-    if (na) curves.dipNull = pass(na, nb, `radius ${radius} Å: dip test`, 0.67, 1);
+    const curves = { masked: pass(a, b, `radius ${radius} Å: masked FSC`, 0, 0.2) };
+    if (ra) curves.random = pass(ra, rb, `radius ${radius} Å: phase-randomised masked FSC`, 0.2, 0.4);
+    if (dip) {
+      let sum = null;
+      for (let d = 0; d < draws; d++) {
+        const f0 = 0.4 + (0.6 * d) / draws, f1 = 0.4 + (0.6 * (d + 1)) / draws, what = `radius ${radius} Å: dip test ${d + 1}/${draws}`;
+        const [x, y] = cache ? cache[d] : nullPair(d, spare, (f) => stage(what, f0 + ((f1 - f0) / 2) * f));
+        const c = pass(x, y, what, cache ? f0 : (f0 + f1) / 2, f1);
+        sum = sum ? sum.map((v, k) => v + c[k]) : c.slice();
+      }
+      curves.dipNull = sum.map((v) => v / draws);
+    }
     rows.push({ radius, curves, mask: maskMetrics(m, a, b, nx, ny, nz, Math.max(...spacing)) });
   }
-  return { nx, ny, nz, spacing, freq: u.freq, power: u.power, edge, center, randShell, band, dip, curves: { unmasked: u.fsc }, rows };
+  return { nx, ny, nz, spacing, freq: u.freq, power: u.power, edge, center, randShell, band, dip, draws: dip ? draws : null, curves: { unmasked: u.fsc }, rows };
 }
