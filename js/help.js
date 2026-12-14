@@ -69,6 +69,13 @@ export function helpContent(h) {
       "If your value isn't listed, type it and choose \"Use …\": custom values are allowed. A value outside OneDep's list gets a warning, ",
       "because the wwPDB annotators will check it."),
 
+    h("h4", { id: "help-fsc" }, "FSC thresholds"),
+    h("p", {}, "When you drop a RELION ", code("postprocess.star"), " or an EMDB FSC XML file (or pick one under Files), the form reads its FSC curve ",
+      "and shows, under Resolution, where it crosses 0.143, ½-bit, 3σ and 0.5. RELION's masked, corrected curve is used. ",
+      "The ½-bit and 3σ curves use the same formulas as EMDB's Validation Analysis, so they match the VA page for your entry. ",
+      "This is computed in your browser; the curve is not uploaded. To check the curve's shape (dips, rebounds, cliffs) from the half maps, run ",
+      code("emdb-predep check"), "."),
+
     h("h4", { id: "help-save" }, "Saving partial progress"),
     h("p", {}, "The form saves itself in this browser as you go. Drafts → Save current draft keeps named copies here. ",
       "To keep a backup, move to another computer or hand the work to a colleague, use Drafts → Save draft to file (Ctrl/Cmd+S). ",

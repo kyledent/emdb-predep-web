@@ -134,3 +134,5 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .combo-head { padding: 4px 8px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-top: 1px solid var(--line); }
 .combo-head:first-child { border-top: none; }
 .suggest .opt.on { background: var(--chip); }
+
+.fsc-note { font-size: 0.85em; color: var(--muted, #555); margin-top: 2px; }

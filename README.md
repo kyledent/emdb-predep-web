@@ -17,7 +17,10 @@ organisms (see below).
   ranges come from the PDBx/mmCIF dictionary (v5.420). Validation includes
   ORCID checksums, the OneDep country list and the defocus range order.
 - **Pre-fill from files** (drop them on the page):
-  - RELION `postprocess.star`: resolution, half maps, mask
+  - RELION `postprocess.star`: resolution, half maps, mask, and FSC crossings
+    at 0.143, ½-bit, 3σ and 0.5, shown under Resolution
+  - EMDB FSC XML (also pickable under Files): the same crossings. ½-bit and 3σ
+    use EMDB Validation Analysis's formulas (`js/fsc.js`, matches `emdb-predep check`)
   - `run_data.star` (also `.gz`): voltage, Cs, particle count
   - `job.star`: symmetry
   - a previous entry's mmCIF: em_* values as weak defaults, plus software

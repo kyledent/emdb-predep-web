@@ -1,11 +1,12 @@
-import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=511c788309";
-import * as tax from "./taxonomy.js?v=511c788309";
-import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=511c788309";
-import { harvestFile, readMrcHeader } from "./harvest.js?v=511c788309";
-import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=511c788309";
-import { helpContent } from "./help.js?v=511c788309";
-import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=511c788309";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=511c788309";
+import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=3b6da9d37b";
+import * as tax from "./taxonomy.js?v=3b6da9d37b";
+import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=3b6da9d37b";
+import { harvestFile, readMrcHeader } from "./harvest.js?v=3b6da9d37b";
+import { describeFsc, summariseFscXml } from "./fsc.js?v=3b6da9d37b";
+import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=3b6da9d37b";
+import { helpContent } from "./help.js?v=3b6da9d37b";
+import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=3b6da9d37b";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=3b6da9d37b";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -167,6 +168,11 @@ function updateFieldMsg(f, r) {
     src.append(" ", h("span", { class: "predicted", title: `${(100 * none.share).toFixed(1)}% of ${none.n.toLocaleString("en")} EMDB subtomogram-averaging entries`
       + `${none.because ? ` with ${labelOf(none.because.item)} = ${none.because.value}` : ""} record one` },
       `usually none: leave empty if not used`));
+  }
+  const fsc = state.headers?.fsc;
+  if (f.item === "em_3d_reconstruction.resolution" && fsc) {
+    src.append(h("div", { class: "fsc-note", title: "Computed in this browser from the FSC curve in the file. "
+      + "½-bit and 3σ use the same formulas as EMDB Validation Analysis." }, `FSC from ${fsc.source}: ${describeFsc(fsc)}`));
   }
 }
 
@@ -336,6 +342,8 @@ function renderFileField(f) {
   const facts = h("div", { class: "facts" });
   const showFacts = () => facts.replaceChildren(...names.map((n, i) => {
     const hd = headers.find((x) => x.name === n) || headers[i];
+    if (hd?.fsc && hd.name === n) return h("div", {}, `• ${n}: ${describeFsc(hd.fsc)}`);
+    if (!isMap && hd?.error && hd.name === n) return h("div", { class: "bad" }, `• ${n}: ${hd.error}`);
     if (!isMap || !hd || hd.name !== n) return h("div", {}, `• ${n}`);
     if (hd.error) return h("div", { class: "bad" }, `• ${n}: ${hd.error}`);
     return h("div", { class: hd.ok ? "" : "bad" }, `• ${n}: ${hd.dims.join("×")} voxels, ${fmtVoxel(hd.voxel)}, mode ${hd.mode}` +
@@ -348,14 +356,23 @@ function renderFileField(f) {
       if (!files.length) return;
       rememberPaths(state, files);
       if (isMap) state.headers[f.item] = await Promise.all(files.map((fl) => readMrcHeader(fl).catch((err) => ({ name: fl.name, error: String(err) }))));
+      if (f.item === "files.fsc_xml") {
+        const fsc = summariseFscXml(await files[0].text());
+        state.headers[f.item] = [fsc ? { name: files[0].name, fsc } : { name: files[0].name, error: "no FSC curve found in this XML" }];
+        if (fsc) state.headers.fsc = { source: files[0].name, ...fsc };
+        else if (/\.xml$/i.test(state.headers.fsc?.source || "")) delete state.headers.fsc;   // don't keep the old file's numbers
+      }
       const vals = files.map((fl) => fl.name);
       setValue(f.item, multiple ? vals : vals[0], "file picker");
-      if (f.item === "files.primary_map") render(); else { names.splice(0, names.length, ...vals); headers.splice(0, headers.length, ...(state.headers[f.item] || [])); showFacts(); }
+      if (f.item === "files.primary_map" || f.item === "files.fsc_xml") render(); else { names.splice(0, names.length, ...vals); headers.splice(0, headers.length, ...(state.headers[f.item] || [])); showFacts(); }
     } });
   return h("div", { class: "field", "data-item": f.item },
     h("label", {}, f.label, isRequired(f, state.case, state.values) ? h("span", { class: "req" }, "*") : null),
     input,
-    names.length ? h("div", { class: "row" }, h("button", { class: "link small", type: "button", onclick: () => { delete state.headers[f.item]; setValue(f.item, null); render(); } }, "clear")) : null,
+    names.length ? h("div", { class: "row" }, h("button", { class: "link small", type: "button", onclick: () => {
+      delete state.headers[f.item];
+      if (state.headers.fsc?.source === names[0]) delete state.headers.fsc;
+      setValue(f.item, null); render(); } }, "clear")) : null,
     facts, h("div", { class: "msg" }), h("div", { class: "src" }));
 }
 
@@ -539,6 +556,10 @@ function applyHarvest(res, fileName) {
     else if (JSON.stringify(cur).toUpperCase() !== JSON.stringify(v).toUpperCase()) conflicts.push([item, cur, v]);
   }
   const sw = mergeSoftware(res.software || []);
+  if (res.fsc) {
+    state.headers.fsc = { source: fileName, ...res.fsc };
+    if (res.label === "EMDB FSC XML") state.headers["files.fsc_xml"] = [{ name: fileName, fsc: res.fsc }];
+  }
   save(); render();
   log(h("b", {}, fileName), ` (${res.label}): filled ${filled} field${filled === 1 ? "" : "s"}` + (sw ? `, ${sw} program${sw > 1 ? "s" : ""}` : "") + (res.notes?.length ? ` · ${res.notes.join(" · ")}` : ""));
   for (const [item, cur, v] of conflicts) {

@@ -1,6 +1,8 @@
 // In-browser harvesters. Files are read locally; nothing leaves the browser.
 // Ports of emdb_predep.metadata.relion / star and the mmCIF KB harvester.
 
+import { describeFsc, fscSummary, shellsFromFreq, summariseFscXml } from "./fsc.js?v=3b6da9d37b";
+
 // ---- line streaming (handles multi-GB STAR files and .gz) ---------------------------
 async function* lines(file) {
   let stream = file.stream();
@@ -72,7 +74,23 @@ async function relionPostprocess(file) {
   if (mask) values["files.masks"] = [base(mask)];
   const notes = [];
   const fsc = b.fsc;
-  if (fsc && fsc.columns.includes("_rlnResolution")) notes.push(`FSC curve with ${fsc.rows.length} shells found (use emdb-predep metadata harvest --fsc-xml-out to write EMDB FSC XML)`);
+  if (fsc && fsc.columns.includes("_rlnResolution")) {
+    const col = (name) => fsc.columns.indexOf(name);
+    const iRes = col("_rlnResolution"), iIdx = col("_rlnSpectralIndex");
+    const curveCol = ["_rlnFourierShellCorrelationCorrected", "_rlnFourierShellCorrelationMaskedMaps", "_rlnFourierShellCorrelationUnmaskedMaps"]
+      .find((c) => col(c) >= 0);
+    let summary = null;
+    if (curveCol) {
+      const freq = fsc.rows.map((r) => Number(r[iRes])), curve = fsc.rows.map((r) => Number(r[col(curveCol)]));
+      summary = fscSummary(freq, curve, iIdx >= 0 ? fsc.rows.map((r) => Number(r[iIdx])) : shellsFromFreq(freq));
+    }
+    const kind = { _rlnFourierShellCorrelationCorrected: "masked, corrected", _rlnFourierShellCorrelationMaskedMaps: "masked",
+      _rlnFourierShellCorrelationUnmaskedMaps: "unmasked" }[curveCol];
+    notes.push(summary ? `FSC (${kind}, ${summary.shells} shells): ${describeFsc(summary)}`
+      : `FSC curve with ${fsc.rows.length} shells found`);
+    notes.push("use emdb-predep metadata harvest --fsc-xml-out to write EMDB FSC XML");
+    return { label: "RELION PostProcess", values, software: [{ name: "RELION", category: "RECONSTRUCTION" }], notes, fsc: summary };
+  }
   return { label: "RELION PostProcess", values, software: [{ name: "RELION", category: "RECONSTRUCTION" }], notes };
 }
 
@@ -184,6 +202,13 @@ export async function readMrcHeader(file) {
   };
 }
 
+async function fscXml(file) {
+  const summary = summariseFscXml(await file.text());
+  if (!summary) return null;
+  return { label: "EMDB FSC XML", values: { "files.fsc_xml": file.name }, software: [],
+    notes: [`FSC (${summary.shells} shells): ${describeFsc(summary)}`], fsc: summary };
+}
+
 // ---- dispatcher ------------------------------------------------------------------------
 export async function harvestFile(file, data) {
   const full = file.name.toLowerCase();
@@ -192,5 +217,6 @@ export async function harvestFile(file, data) {
   if (n === "postprocess.star") return relionPostprocess(file);
   if (/^run.*_data\.star$/.test(n)) return relionData(file);
   if (n === "job.star") return relionJob(file);
+  if (/\.xml$/.test(n) && file.size < 5e6) return fscXml(file);
   return null;
 }
