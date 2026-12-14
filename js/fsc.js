@@ -80,3 +80,67 @@ export function describeFsc(s) {
   if (!s) return "";
   return `0.143 → ${fmt(s.res_0143)}, ½-bit → ${fmt(s.res_halfbit)}, 3σ → ${fmt(s.res_threesigma)}, 0.5 → ${fmt(s.res_05)}`;
 }
+
+// ---- half-map FSC analysis (port of emdb_predep.fsc.check_fsc and VA's FSCChecks) -----------
+
+/** Count peaks like scipy.signal.find_peaks(y, distance, prominence). */
+export function countPeaks(y, distance = 5, prominence = 0.1) {
+  const n = y.length, cand = [], prom = new Map();
+  for (let i = 1; i < n - 1; i++) if (y[i] > y[i - 1] && y[i] >= y[i + 1]) cand.push(i);
+  for (const i of cand) {
+    let l = i, lmin = y[i]; while (l > 0 && y[l - 1] <= y[i]) { l--; lmin = Math.min(lmin, y[l]); }
+    let r = i, rmin = y[i]; while (r < n - 1 && y[r + 1] <= y[i]) { r++; rmin = Math.min(rmin, y[r]); }
+    prom.set(i, y[i] - Math.max(lmin, rmin));
+  }
+  const kept = [];
+  for (const i of [...cand].sort((a, b) => y[b] - y[a])) if (kept.every((k) => Math.abs(i - k) >= distance)) kept.push(i);
+  return kept.filter((i) => prom.get(i) >= prominence).length;
+}
+
+/** VA's curve metrics after the first 4 shells (VA prepends FSC(0)=1 and drops 5 points). */
+export function shapeMetrics(fsc, skip = 4, w = 5) {
+  const y = fsc.slice(skip);
+  if (y.length < w + 1) return null;
+  let grad = 0;
+  for (let i = 0; i + w < y.length; i++) grad = Math.max(grad, Math.abs(y[i + w - 1] - y[i]) / (w - 1));
+  const smooth = [];
+  for (let i = 0; i + w <= y.length; i++) smooth.push(y.slice(i, i + w).reduce((a, b) => a + b, 0) / w);
+  return { min: Math.min(...y), end: y[y.length - 1], peaks: countPeaks(smooth), largest_gradient: grad };
+}
+
+export function shapeWarnings(m, nyquistReached) {
+  if (!m) return [];
+  const out = [];
+  const w = (check, message) => out.push({ level: "warning", check, message });
+  if (m.min < -0.1) w("fsc/shape_min", `Unmasked FSC dips to ${m.min.toFixed(2)} (below −0.1): strongly negative correlation usually means one half map is inverted, shifted or filtered differently.`);
+  if (m.end > 0.1 && !nyquistReached) w("fsc/shape_end", `Unmasked FSC ends at ${m.end.toFixed(2)} at Nyquist (above 0.1): the half maps may not be independent, or share a mask or filter artefact.`);
+  if (m.peaks > 2) w("fsc/shape_peaks", `Unmasked FSC has ${m.peaks} bumps after smoothing (more than 2): often a sharp mask edge, or over-sharpened or mismatched half maps.`);
+  if (m.largest_gradient > 0.1) w("fsc/shape_gradient", `Unmasked FSC drops abruptly (mean slope ${m.largest_gradient.toFixed(2)} per shell over 5 shells, above 0.1): typical of a low-pass filter or hard resolution cut on the half maps. Small boxes (few shells) trip this more easily.`);
+  return out;
+}
+
+/**
+ * Findings for a computed half-map FSC, same rules as `emdb-predep check`.
+ * res = {freq, curves: {unmasked, masked?}, spacing}; claimed = resolution in Å or null.
+ */
+export function halfmapFindings(res, claimed, tolerance = 0.1) {
+  const label = res.curves.masked ? "masked" : "unmasked";
+  const fsc = res.curves[label];
+  const shell = res.freq.map((_, k) => k + 1);
+  const s = fscSummary(res.freq, fsc, shell);
+  const nyq = 2 * Math.max(...res.spacing);
+  const out = [];
+  if (!s) return { summary: null, label, nyquist: nyq, findings: [{ level: "warning", check: "fsc/short", message: "Too few Fourier shells to analyse" }] };
+  s.nyquist = nyq;
+  if (s.res_0143 == null) {
+    out.push({ level: "warning", check: "fsc/nyquist", message: `FSC never drops below 0.143 before Nyquist (${nyq.toFixed(2)} Å): the half maps may not be independent, or the map is over-binned.` });
+  } else if (claimed) {
+    const rel = Math.abs(s.res_0143 - claimed) / claimed;
+    if (rel > tolerance) out.push({ level: "warning", check: "fsc/claimed", message: `Claimed resolution ${claimed.toFixed(2)} Å differs from the half-map FSC = 0.143 estimate ${s.res_0143.toFixed(2)} Å by ${Math.round(100 * rel)}% (${label}).` });
+  }
+  if (claimed && claimed < nyq) out.push({ level: "warning", check: "fsc/claimed_nyquist", message: `Claimed resolution ${claimed.toFixed(2)} Å is finer than Nyquist ${nyq.toFixed(2)} Å.` });
+  const u = res.curves.unmasked;
+  const u143 = fscSummary(res.freq, u, shell)?.res_0143 ?? null;
+  out.push(...shapeWarnings(shapeMetrics(u), u143 == null));
+  return { summary: s, label, nyquist: nyq, findings: out };
+}

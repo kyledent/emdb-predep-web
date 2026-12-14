@@ -5,7 +5,7 @@
 // The version is a hash of css/, js/ and data/ with the stamps themselves left out, so it changes
 // whenever any of them changes and stamping twice changes nothing. It goes into:
 //   index.html  <meta name="app-version">, the stylesheet, boot.js and app.js links
-//   js/*.js     every relative import ("./model.js?v=...")
+//   js/*.js     every relative import ("./model.js?v=...") and worker URL (new URL("./fscworker.js?v=...", ...))
 //   data/*      app.js reads the meta tag and adds ?v= to each data fetch
 // GitHub Pages lets browsers cache files for about 10 minutes and ignores the query string, so new
 // links mean new downloads; js/boot.js reloads once if a page still starts with mixed files.
@@ -16,7 +16,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const STAMP = /\?v=[0-9a-f]+/g;
-const IMPORT = /(\bfrom\s*["']|\bimport\s*\(\s*["'])(\.\.?\/[^"'?]+\.js)(\?v=[0-9a-f]+)?(["'])/g;
+// static imports, dynamic import("..."), and new URL("./worker.js", import.meta.url) for workers
+const IMPORT = /(\bfrom\s*["']|\bimport\s*\(\s*["']|\bnew URL\(\s*["'])(\.\.?\/[^"'?]+\.js)(\?v=[0-9a-f]+)?(["'])/g;
 
 function files(dir) {
   return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>

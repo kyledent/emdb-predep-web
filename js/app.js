@@ -1,12 +1,13 @@
-import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=3b6da9d37b";
-import * as tax from "./taxonomy.js?v=3b6da9d37b";
-import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=3b6da9d37b";
-import { harvestFile, readMrcHeader } from "./harvest.js?v=3b6da9d37b";
-import { describeFsc, summariseFscXml } from "./fsc.js?v=3b6da9d37b";
-import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=3b6da9d37b";
-import { helpContent } from "./help.js?v=3b6da9d37b";
-import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=3b6da9d37b";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=3b6da9d37b";
+import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=77bdccce4b";
+import * as tax from "./taxonomy.js?v=77bdccce4b";
+import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=77bdccce4b";
+import { harvestFile, readMrcHeader } from "./harvest.js?v=77bdccce4b";
+import { describeFsc, summariseFscXml } from "./fsc.js?v=77bdccce4b";
+import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=77bdccce4b";
+import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=77bdccce4b";
+import { helpContent } from "./help.js?v=77bdccce4b";
+import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=77bdccce4b";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=77bdccce4b";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -30,6 +31,7 @@ const h = (tag, attrs = {}, ...kids) => {
 let data, state;
 const CONTROLLERS = new Set();   // items named in show_if / required_if
 const ui = { tab: {} };          // active tab per section (not saved)
+const picked = {};               // File objects chosen in this page session, by item (not saved)
 const inFlight = new Set();      // taxid items being checked against NCBI right now
 const SETTINGS_KEY = "emdb-predep:settings";
 const settings = (() => { try { return { lookups: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { lookups: true }; } })();
@@ -355,6 +357,8 @@ function renderFileField(f) {
       const files = [...e.target.files];
       if (!files.length) return;
       rememberPaths(state, files);
+      picked[f.item] = files;
+      if (f.item === "files.half_maps" || f.item === "files.masks") clearHalfmapFsc(state);
       if (isMap) state.headers[f.item] = await Promise.all(files.map((fl) => readMrcHeader(fl).catch((err) => ({ name: fl.name, error: String(err) }))));
       if (f.item === "files.fsc_xml") {
         const fsc = summariseFscXml(await files[0].text());
@@ -364,16 +368,18 @@ function renderFileField(f) {
       }
       const vals = files.map((fl) => fl.name);
       setValue(f.item, multiple ? vals : vals[0], "file picker");
-      if (f.item === "files.primary_map" || f.item === "files.fsc_xml") render(); else { names.splice(0, names.length, ...vals); headers.splice(0, headers.length, ...(state.headers[f.item] || [])); showFacts(); }
+      if (["files.primary_map", "files.fsc_xml", "files.half_maps", "files.masks"].includes(f.item)) render(); else { names.splice(0, names.length, ...vals); headers.splice(0, headers.length, ...(state.headers[f.item] || [])); showFacts(); }
     } });
   return h("div", { class: "field", "data-item": f.item },
     h("label", {}, f.label, isRequired(f, state.case, state.values) ? h("span", { class: "req" }, "*") : null),
     input,
     names.length ? h("div", { class: "row" }, h("button", { class: "link small", type: "button", onclick: () => {
-      delete state.headers[f.item];
+      delete state.headers[f.item]; delete picked[f.item];
       if (state.headers.fsc?.source === names[0]) delete state.headers.fsc;
+      if (f.item === "files.half_maps" || f.item === "files.masks") clearHalfmapFsc(state);
       setValue(f.item, null); render(); } }, "clear")) : null,
-    facts, h("div", { class: "msg" }), h("div", { class: "src" }));
+    facts, h("div", { class: "msg" }), h("div", { class: "src" }),
+    f.item === "files.half_maps" ? renderFscPanel({ h, state, save, render, picked }) : null);
 }
 
 // ---- tabs and NCBI taxonomy ---------------------------------------------------------------

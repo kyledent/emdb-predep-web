@@ -21,6 +21,15 @@ organisms (see below).
     at 0.143, ½-bit, 3σ and 0.5, shown under Resolution
   - EMDB FSC XML (also pickable under Files): the same crossings. ½-bit and 3σ
     use EMDB Validation Analysis's formulas (`js/fsc.js`, matches `emdb-predep check`)
+- **Half-map FSC in the browser.** Under Files → Half maps, "Compute FSC from the
+  half maps" reads both maps (and optionally a mask) from disk in a background
+  worker (`js/fscworker.js`, `js/fsccompute.js`) and shows the crossings, the
+  claimed-resolution check, EMDB VA's curve-shape warnings and a plot. Nothing
+  is uploaded. It gives the same curve as `emdb-predep check` (to 1e-6; see
+  `test/fsc-halfmaps.test.mjs`, which uses small synthetic maps in
+  `test/fixtures/`). Both maps are packed into one complex FFT, so memory is
+  about 12 bytes per voxel: a 256³ box takes about 5 s, 300³ about 16 s, and boxes
+  above 420³ are refused (use the CLI).
   - `run_data.star` (also `.gz`): voltage, Cs, particle count
   - `job.star`: symmetry
   - a previous entry's mmCIF: em_* values as weak defaults, plus software
