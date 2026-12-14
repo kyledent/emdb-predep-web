@@ -1,13 +1,13 @@
-import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=339a8745aa";
-import * as tax from "./taxonomy.js?v=339a8745aa";
-import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=339a8745aa";
-import { harvestFile, readMrcHeader } from "./harvest.js?v=339a8745aa";
-import { describeFsc, summariseFscXml } from "./fsc.js?v=339a8745aa";
-import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=339a8745aa";
-import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=339a8745aa";
-import { helpContent } from "./help.js?v=339a8745aa";
-import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=339a8745aa";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=339a8745aa";
+import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=6af7793c88";
+import * as tax from "./taxonomy.js?v=6af7793c88";
+import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=6af7793c88";
+import { harvestFile, readMrcHeader } from "./harvest.js?v=6af7793c88";
+import { describeFsc, summariseFscXml } from "./fsc.js?v=6af7793c88";
+import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=6af7793c88";
+import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=6af7793c88";
+import { helpContent } from "./help.js?v=6af7793c88";
+import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=6af7793c88";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=6af7793c88";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",

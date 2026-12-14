@@ -5,7 +5,7 @@
 // Memory: both half maps are packed into ONE complex volume (half1 real, half2 imaginary), so
 // one 3D FFT gives both transforms: F1(k) = (Z(k) + conj Z(-k)) / 2, F2(k) = (Z(k) - conj Z(-k)) / 2i.
 // That is 8 bytes per voxel, plus one map's raw data (≤ 4 bytes per voxel) while reading.
-import { bandLimitShell, dipBand } from "./fsc.js?v=339a8745aa";
+import { bandLimitShell, dipBand } from "./fsc.js?v=6af7793c88";
 
 export const BYTES_PER_VOXEL = 12;
 
@@ -317,6 +317,13 @@ export function maskMetrics(m, h1, h2, nx, ny, nz, voxel) {
   return out;
 }
 
+/** sum / sum|x| in double precision (the CLI's mean_rel): ~0 when the map's DC term was removed. */
+export function meanRel(x) {
+  let s = 0, t = 0;
+  for (let k = 0; k < x.length; k++) { s += x[k]; t += Math.abs(x[k]); }
+  return t > 0 ? s / t : 0;
+}
+
 // ---- the whole computation (run by js/fscworker.js; also called directly by the Node tests) ----
 
 const RANDOMIZE_FSC_AT = 0.8;
@@ -375,6 +382,8 @@ export async function halfmapFsc({ half1, half2, mask, draws = DIP_NULL_DRAWS },
   };
   // 1. unmasked
   await readBoth(null, "");
+  result.meanRel = [meanRel(re), meanRel(im)];
+  result.box = Math.min(nx, ny, nz);
   if (m) { stage("checking the mask", 0.08); result.mask = maskMetrics(m, re, im, nx, ny, nz, Math.max(...spacing)); }
   const u = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.9 * f));
   result.freq = u.freq;
@@ -487,6 +496,7 @@ export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
   if (await readMapInto(half1, h1, a)) throw new Error(`${half1.name} contains NaN values`);
   stage(`reading ${half2.name}`, 0.05);
   if (await readMapInto(half2, h2, b)) throw new Error(`${half2.name} contains NaN values`);
+  const mr = [meanRel(a), meanRel(b)];
   const center = Array.isArray(opts.center) ? opts.center : opts.center === "density" ? densityCenter(a, b, nx, ny, nz) : boxCenter(nx, ny, nz);
   let ra = Float32Array.from(a), rb = Float32Array.from(b);
   const u = fscPacked(ra, rb, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.3 * f));
@@ -532,5 +542,6 @@ export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
     }
     rows.push({ radius, curves, mask: maskMetrics(m, a, b, nx, ny, nz, Math.max(...spacing)) });
   }
-  return { nx, ny, nz, spacing, freq: u.freq, power: u.power, edge, center, randShell, band, dip, draws: dip ? draws : null, curves: { unmasked: u.fsc }, rows };
+  return { nx, ny, nz, spacing, freq: u.freq, power: u.power, edge, center, randShell, band, dip, draws: dip ? draws : null,
+    meanRel: mr, box: Math.min(nx, ny, nz), curves: { unmasked: u.fsc }, rows };
 }

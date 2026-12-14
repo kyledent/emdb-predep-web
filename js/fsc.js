@@ -173,6 +173,19 @@ export function dipBand(fsc, t = 0.143) {
   return [lo + 1, hi + 1];
 }
 
+/** |sum(map)| / sum(|map|) below this: the DC term was removed (e.g. STOPGAP's output filter). */
+export const ZERO_MEAN_REL = 1e-5;
+/** Last non-zero shell of STOPGAP's output low-pass (floor(box/2) - 4, Gaussian edge): about box/2 - 2. */
+export const stopgapBandShell = (box) => Math.floor(box / 2) - 2;
+
+/** Warning for half maps with their DC term removed; meanRel = sum / sum|x| per half (same as the CLI). */
+export function zeroMeanWarning(meanRel, zero = meanRel.map((r) => Math.abs(r) < ZERO_MEAN_REL)) {
+  const which = zero.every(Boolean) ? "Both half maps have" : `Half map ${zero[0] ? 1 : 2} has`;
+  let msg = `${which} zero mean (|sum| / sum of |values| = ${meanRel.map((r) => Math.abs(r).toExponential(1)).join(", ")}): the zero-frequency (DC) term was removed, as STOPGAP's output filter does. The FSC here is unaffected (it starts at shell 1)`;
+  if (meanRel[0] * meanRel[1] <= 0) msg += ". The two leftover DC terms have opposite signs (or one is exactly zero), so RELION's postprocess without a mask sees an FSC of −1 at shell 0, writes an all-zero map and reports 999 Å (also when it rejects a mask and falls back to unmasked). Use a mask with --force_mask, or for an unmasked run add the same constant to both halves (never before masking)";
+  return { level: "warning", check: "halfmaps/zero_mean", message: msg + "." };
+}
+
 /** Dip-band null at or above this in a dip shell: (m - n) / (1 - n) is ill-conditioned, the dip untestable. */
 export const DIP_NULL_MAX = 0.8;
 
@@ -212,7 +225,14 @@ export function halfmapFindings(res, claimed, tolerance = 0.1) {
   const nyq = 2 * Math.max(...res.spacing);
   const curves = { ...res.curves };
   const out = [];
-  if (band) out.push({ level: "warning", check: "fsc/band_limited", message: `The half maps carry no signal beyond ${(1 / res.freq[band - 1]).toFixed(2)} Å (shell power falls by more than 10⁸): they were low-pass filtered. FSC values beyond that are round-off, so crossings and curve-shape checks stop there. EMDB expects unfiltered half maps; its Validation Analysis will still compute its flags on the round-off.` });
+  const zero = (res.meanRel || []).map((r) => Math.abs(r) < ZERO_MEAN_REL);
+  if (band) {
+    let msg = `The half maps carry no signal beyond ${(1 / res.freq[band - 1]).toFixed(2)} Å (shell power falls by more than 10⁸): they were low-pass filtered. FSC values beyond that are round-off, so crossings and curve-shape checks stop there. EMDB expects unfiltered half maps; its Validation Analysis will still compute its flags on the round-off`;
+    if (zero.length === 2 && zero.every(Boolean) && res.box && Math.abs(band - stopgapBandShell(res.box)) <= 1)
+      msg += ". This matches STOPGAP's fixed output filter (low-pass at box/2 − 4 Fourier pixels with a soft edge, and the mean removed), which every STOPGAP half map gets: STOPGAP cannot write unfiltered half maps as it stands";
+    out.push({ level: "warning", check: "fsc/band_limited", message: msg + "." });
+  }
+  if (zero.some(Boolean)) out.push(zeroMeanWarning(res.meanRel, zero));
   let label = "unmasked", fsc = curves.unmasked;
   if (curves.masked) {
     curves.corrected = res.randShell ? correctedFsc(curves.masked, curves.random, res.randShell) : curves.masked.slice();
@@ -220,7 +240,7 @@ export function halfmapFindings(res, claimed, tolerance = 0.1) {
     label = "masked, phase-randomisation corrected";
     if (res.dip && curves.dipNull) {
       const [lo, hi] = res.dip;
-      for (let i = lo - 1; i < hi; i++) { const m = curves.masked[i], nn = curves.dipNull[i]; curves.tested[i] = nn < 1 ? (m - nn) / (1 - nn) : 0; }
+      for (let i = lo - 1; i < hi; i++) { const m = curves.masked[i], nn = curves.dipNull[i]; curves.tested[i] = nn < 1 ? Math.max(-1, (m - nn) / (1 - nn)) : 0; }   // clipped: see the CLI
       label += `; dip shells ${lo}-${hi} tested by randomising only them`;   // (same label as the CLI)
     }
     fsc = curves.tested;

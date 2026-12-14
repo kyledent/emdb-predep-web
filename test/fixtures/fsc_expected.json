@@ -85,6 +85,10 @@
   "density_outside": null
  },
  "draws": null,
+ "meanRel": [
+  0.043987311474179,
+  0.0516296675852818
+ ],
  "summary": {
   "res_0143": null,
   "res_05": 4.232713829901355,

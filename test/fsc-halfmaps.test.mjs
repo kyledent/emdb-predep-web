@@ -217,3 +217,25 @@ test("radius search gives the same dip null whether the null maps are cached or 
   const a = await maskSearch(files, opts), b = await maskSearch(files, { ...opts, cacheBytes: 0 });
   assert.deepEqual(b.rows[0].curves.dipNull, a.rows[0].curves.dipNull);
 });
+
+test("STOPGAP-style half maps: filter edge named, zero mean and RELION's 999 Å trap warned, as the CLI", async () => {
+  const exp = JSON.parse(readFileSync(new URL("fsc_stopgap_expected.json", dir)));
+  const res = await halfmapFsc({ half1: file("fsc_stopgap_h1.synthetic-mrc"), half2: file("fsc_stopgap_h2.synthetic-mrc") });
+  assert.equal(res.band, exp.band);
+  assert.equal(res.box, exp.box);
+  res.meanRel.forEach((v, k) => assert.ok(Math.abs(v - exp.meanRel[k]) < 1e-9 && Math.sign(v) === Math.sign(exp.meanRel[k]), `meanRel ${k}`));
+  const r = halfmapFindings(res, null);
+  assert.deepEqual(r.findings.map((f) => f.check).sort(), exp.checks);
+  const msg = Object.fromEntries(r.findings.map((f) => [f.check, f.message]));
+  assert.ok(msg["fsc/band_limited"].includes("STOPGAP") && exp.messages["fsc/band_limited"].includes("STOPGAP"));
+  assert.ok(msg["halfmaps/zero_mean"].includes("999 Å") && exp.messages["halfmaps/zero_mean"].includes("999 A"));
+  assert.ok(!expected.checks.includes("halfmaps/zero_mean"));
+});
+
+test("dip-tested curve is clipped at -1", () => {
+  const res = { freq: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], spacing: [1, 1, 1], randShell: null, dip: [2, 3],
+    curves: { unmasked: [0.9, 0.1, 0.1, 0.9, 0.9, 0.9], masked: [0.9, 0.2, 0.3, 0.9, 0.9, 0.9], dipNull: [0, 0.79, 0.5, 0, 0, 0] } };
+  const r = halfmapFindings(res, null);
+  assert.equal(r.curves.tested[1], -1);
+  assert.ok(Math.abs(r.curves.tested[2] - -0.4) < 1e-12);
+});

@@ -32,7 +32,9 @@ organisms (see below).
   from the shell power (crossings stop at the filter edge), and an early dip in
   the unmasked FSC is tested for each mask by randomising only the dip shells
   (10 draws averaged, adjustable), so a mask cannot hide a real dip; masks too
-  tight for that test are reported as such.
+  tight for that test are reported as such. Zero-mean half maps (DC removed)
+  are flagged, with the RELION postprocess 999 Å trap when the leftovers have
+  opposite signs, and STOPGAP's fixed output filter is named when it matches.
   A spherical mask radius search (same as `emdb-predep fsc-mask-search`) gives
   a table and plot of corrected FSCs for soft spheres of growing radius, with
   first and last 0.143 crossings and whether the curve dips and recovers. Nothing

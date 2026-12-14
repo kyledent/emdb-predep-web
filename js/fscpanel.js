@@ -1,7 +1,7 @@
 // "Compute FSC here" panel under the half-map field. The half maps are read from disk by a
 // background worker (js/fscworker.js) in this browser; nothing is uploaded.
-import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=339a8745aa";
-import { describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=339a8745aa";
+import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=6af7793c88";
+import { ZERO_MEAN_REL, stopgapBandShell, zeroMeanWarning, describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=6af7793c88";
 
 export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels: fine, but takes a while
 export const MAX_BYTES = 0.9e9;        // ~420^3 unmasked, ~380^3 with a mask: beyond this browsers tend to run out of memory
@@ -171,6 +171,9 @@ function searchResults(ctx, saved, claimed) {
   return h("div", { class: "fsc-search-result" },
     h("div", {}, h("b", {}, "Spherical mask radius search"), ` · centre (z, y, x) ${c} voxels (${saved.centerMode}), edge ${saved.edge} Å`,
       saved.randShell ? `, phases randomised from ${(1 / saved.freq[saved.randShell - 1]).toFixed(1)} Å (as RELION)` : ", nothing randomised (the unmasked FSC stays above 0.8)"),
+    saved.meanRel?.some((r) => Math.abs(r) < ZERO_MEAN_REL) ? h("div", { class: "msg warning" }, zeroMeanWarning(saved.meanRel).message) : null,
+    saved.band && saved.meanRel?.every((r) => Math.abs(r) < ZERO_MEAN_REL) && saved.box && Math.abs(saved.band - stopgapBandShell(saved.box)) <= 1
+      ? h("div", { class: "msg warning" }, "The filter edge and zero mean match STOPGAP's fixed output filter (low-pass at box/2 − 4 Fourier pixels, mean removed).") : null,
     saved.band ? h("div", { class: "msg warning" }, `The half maps are low-pass filtered: no signal beyond ${(1 / saved.freq[saved.band - 1]).toFixed(2)} Å, so crossings stop there ("beyond the band limit").`) : null,
     saved.dip ? h("div", { class: "msg info" }, `The unmasked FSC dips in shells ${saved.dip[0]}–${saved.dip[1]} (${(1 / saved.freq[saved.dip[0] - 1]).toFixed(1)}–${(1 / saved.freq[saved.dip[1] - 1]).toFixed(1)} Å). `,
       `For each mask those shells are tested by randomising only them (${saved.draws || 1} draws averaged): a dip counts as removed only if the masked FSC there beats what leaks in through the mask from stronger shells. `,
@@ -202,7 +205,7 @@ function pairProblem([a, b], state) {
 
 function start(ctx, [half1, half2], mask, search = null) {
   const { state } = ctx;
-  const worker = new Worker(new URL("./fscworker.js?v=339a8745aa", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./fscworker.js?v=6af7793c88", import.meta.url), { type: "module" });
   run = { worker, stage: "starting", value: 0 };
   const notes = [];
   worker.onmessage = ({ data: m }) => {
@@ -219,14 +222,14 @@ function start(ctx, [half1, half2], mask, search = null) {
     const r5 = (v) => v.map((x) => +x.toFixed(5));
     if (search) {
       state.headers[SEARCH] = { files: [half1.name, half2.name], when: Date.now(), edge: res.edge, center: res.center, centerMode: search.center,
-        freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, draws: res.draws, curves: { unmasked: r5(res.curves.unmasked) },
+        freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, draws: res.draws, meanRel: res.meanRel, box: res.box, curves: { unmasked: r5(res.curves.unmasked) },
         rows: res.rows.map((row) => ({ radius: row.radius, mask: row.mask, curves: Object.fromEntries(Object.entries(row.curves).map(([k, v]) => [k, r5(v)])) })) };
       ctx.save(); ctx.render();
       for (const n of notes) alertIn(ctx, n);
       return;
     }
     state.headers[SAVED] = { files: [half1.name, half2.name], maskName: res.curves.masked ? mask.name : null, when: Date.now(),
-      freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, draws: res.draws, mask: res.mask,
+      freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, draws: res.draws, meanRel: res.meanRel, box: res.box, mask: res.mask,
       curves: Object.fromEntries(Object.entries(res.curves).map(([k, v]) => [k, v.map((x) => +x.toFixed(5))])) };
     const r = halfmapFindings(state.headers[SAVED], null);
     if (r.summary) state.headers.fsc = { source: `half maps (computed here, ${r.label})`, ...r.summary };
