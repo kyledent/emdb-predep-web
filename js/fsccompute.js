@@ -216,3 +216,154 @@ export function headerProblem(h1, h2) {
   if (h1.spacing.some((s) => !(s > 0))) return "The half-map header has no valid voxel size";
   return null;
 }
+
+// ---- phase randomisation (Chen et al. 2013; same as emdb_predep.fsc) -----------------------
+
+/** lowbias32 integer hash; same as emdb_predep.fsc._hash32. */
+export function hash32(x) {
+  x = x >>> 0;
+  x ^= x >>> 16; x = Math.imul(x, 0x7feb352d) >>> 0;
+  x ^= x >>> 15; x = Math.imul(x, 0x846ca68b) >>> 0;
+  x ^= x >>> 16;
+  return x >>> 0;
+}
+
+/**
+ * In place, on a packed transform Z = F1 + i F2 (as left by fscPacked): replace the phases of F1
+ * and F2 by random ones in shells > `shell`, keeping amplitudes and Hermitian symmetry, so the
+ * inverse transform gives real randomised half maps (half 1 in re, half 2 in im).
+ * Random phase of voxel k: 2*pi*u(canon*2 + seed), canon = min(index of k, index of -k),
+ * negated for the non-canonical member; 0 or pi when k = -k. Same rule as the CLI.
+ */
+export function randomizePacked(re, im, nx, ny, nz, spacing, shell) {
+  const [sx, sy, sz] = spacing;
+  const dk = 1 / Math.min(nz * sz, ny * sy, nx * sx);
+  const vz = 1 / (nz * sz), vy = 1 / (ny * sy), vx = 1 / (nx * sx);
+  const TWO_PI = 2 * Math.PI;
+  for (let z = 0; z < nz; z++) {
+    const kz = freqIndex(z, nz) * vz, zm = (nz - z) % nz;
+    for (let y = 0; y < ny; y++) {
+      const ky = freqIndex(y, ny) * vy, ym = (ny - y) % ny;
+      for (let x = 0; x < nx; x++) {
+        const p = (z * ny + y) * nx + x, q = (zm * ny + ym) * nx + ((nx - x) % nx);
+        if (q < p) continue;                                       // each pair once, from its canonical member
+        const kx = freqIndex(x, nx) * vx;
+        if (Math.floor(Math.sqrt(kz * kz + ky * ky + kx * kx) / dk + 0.5) <= shell) continue;
+        const zr = re[p], zi = im[p], cr = re[q], ci = -im[q];    // Z(p), conj Z(q)
+        const ar = (zr + cr) / 2, ai = (zi + ci) / 2;              // F1(p)
+        const br = (zi - ci) / 2, bi = -(zr - cr) / 2;             // F2(p)
+        const amA = Math.hypot(ar, ai), amB = Math.hypot(br, bi);
+        const u1 = hash32(p * 2 + 1) / 4294967296, u2 = hash32(p * 2 + 2) / 4294967296;
+        let pa, pb;
+        if (p === q) { pa = u1 < 0.5 ? Math.PI : 0; pb = u2 < 0.5 ? Math.PI : 0; } else { pa = TWO_PI * u1; pb = TWO_PI * u2; }
+        const Ar = amA * Math.cos(pa), Ai = amA * Math.sin(pa), Br = amB * Math.cos(pb), Bi = amB * Math.sin(pb);
+        re[p] = Ar - Bi; im[p] = Ai + Br;                          // Z'(p)  = A' + i B'
+        if (p !== q) { re[q] = Ar + Bi; im[q] = -Ai + Br; }        // Z'(-p) = conj A' + i conj B'
+      }
+    }
+  }
+}
+
+/** In-place inverse 3D FFT (normalised), via conj(FFT(conj z)) / n. */
+export function ifft3d(re, im, nx, ny, nz, onProgress) {
+  for (let k = 0; k < im.length; k++) im[k] = -im[k];
+  fft3d(re, im, nx, ny, nz, onProgress);
+  const s = 1 / (nx * ny * nz);
+  for (let k = 0; k < re.length; k++) { re[k] *= s; im[k] = -im[k] * s; }
+}
+
+/** Facts about a mask (same as emdb_predep.fsc.mask_metrics). h1, h2 are the raw half maps. */
+export function maskMetrics(m, h1, h2, nx, ny, nz, voxel) {
+  const n = nx * ny * nz;
+  let min = Infinity, max = -Infinity, inside = 0, soft = 0, boundary = 0, faces = 0;
+  const isIn = (i) => m[i] >= 0.5;
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const i = (z * ny + y) * nx + x, v = m[i];
+    if (v < min) min = v; if (v > max) max = v;
+    if (v > 0.01 && v < 0.99) soft++;
+    if (z === 0 || z === nz - 1 || y === 0 || y === ny - 1 || x === 0 || x === nx - 1) faces = Math.max(faces, Math.abs(v));
+    if (!isIn(i)) continue;
+    inside++;
+    if ((x > 0 && !isIn(i - 1)) || (x < nx - 1 && !isIn(i + 1)) || (y > 0 && !isIn(i - nx)) || (y < ny - 1 && !isIn(i + nx))
+      || (z > 0 && !isIn(i - nx * ny)) || (z < nz - 1 && !isIn(i + nx * ny))) boundary++;
+  }
+  const out = { min, max, fraction_inside: inside / n, soft_voxels: soft, boundary_voxels: boundary,
+    edge_width_A: boundary ? (soft / boundary) * voxel : null, max_on_box_faces: faces, density_outside: null };
+  let ns = 0, s1 = 0;
+  for (let i = 0; i < n; i++) if (m[i] < 0.01) { ns++; s1 += (h1[i] + h2[i]) / 2; }
+  if (ns > 1000) {
+    const mu = s1 / ns;
+    let s2 = 0;
+    for (let i = 0; i < n; i++) if (m[i] < 0.01) { const d = (h1[i] + h2[i]) / 2 - mu; s2 += d * d; }
+    const thr = mu + 5 * Math.sqrt(s2 / ns);
+    let strong = 0, outside = 0;
+    for (let i = 0; i < n; i++) if ((h1[i] + h2[i]) / 2 > thr) { strong++; if (!isIn(i)) outside++; }
+    if (strong) out.density_outside = outside / strong;
+  }
+  return out;
+}
+
+// ---- the whole computation (run by js/fscworker.js; also called directly by the Node tests) ----
+
+const RANDOMIZE_FSC_AT = 0.8;
+
+/**
+ * Half-map FSC of two map Files (and an optional mask File). Without a mask: unmasked FSC.
+ * With a mask, as `emdb-predep check` / RELION:
+ *   1. unmasked FSC (both halves packed in one complex FFT), and mask checks on the raw maps
+ *   2. phases randomised beyond the shell where the unmasked FSC drops below 0.8, inverse FFT,
+ *      mask applied, FSC of the randomised masked maps
+ *   3. masked FSC
+ * The corrected curve is computed from 2 and 3 in js/fsc.js (halfmapFindings).
+ * post receives {type: "progress", stage, value} and {type: "note", text} messages.
+ */
+export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
+  const h1 = await readHeader(half1), h2 = await readHeader(half2);
+  const bad = headerProblem(h1, h2);
+  if (bad) throw new Error(bad);
+  const { nx, ny, nz, spacing } = h1, n = nx * ny * nz;
+  let m = null;
+  if (mask) {
+    const hm = await readHeader(mask);
+    if (hm.nx === nx && hm.ny === ny && hm.nz === nz) { m = new Float32Array(n); await readMapInto(mask, hm, m); }
+    else post({ type: "note", text: `Mask ${mask.name} has a different box (${hm.nx}×${hm.ny}×${hm.nz}); computing the unmasked FSC only` });
+  }
+  const steps = m ? 3 : 1;
+  let step = 0;
+  const stage = (s, frac) => post({ type: "progress", stage: s, value: (step + frac) / steps });
+  const result = { nx, ny, nz, spacing, curves: {}, randShell: null, mask: null };
+
+  // 1. unmasked
+  let re = new Float32Array(n), im = new Float32Array(n);
+  stage(`reading ${half1.name}`, 0);
+  if (await readMapInto(half1, h1, re)) throw new Error(`${half1.name} contains NaN values`);
+  stage(`reading ${half2.name}`, 0.05);
+  if (await readMapInto(half2, h2, im)) throw new Error(`${half2.name} contains NaN values`);
+  if (m) { stage("checking the mask", 0.08); result.mask = maskMetrics(m, re, im, nx, ny, nz, Math.max(...spacing)); }
+  const u = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.9 * f));
+  result.freq = u.freq;
+  result.curves.unmasked = u.fsc;
+
+  if (m) {
+    // 2. phase-randomised, masked
+    step = 1;
+    const below = u.fsc.findIndex((v) => v < RANDOMIZE_FSC_AT);
+    if (below >= 0) {
+      const shell = below + 1;
+      result.randShell = shell;
+      stage("randomising phases", 0);
+      randomizePacked(re, im, nx, ny, nz, spacing, shell);
+      ifft3d(re, im, nx, ny, nz, (f) => stage("inverse transform (randomised maps)", 0.05 + 0.4 * f));
+      for (let k = 0; k < n; k++) { re[k] *= m[k]; im[k] *= m[k]; }
+      result.curves.random = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (randomised, masked)", 0.45 + 0.55 * f)).fsc;
+    }
+    // 3. masked
+    step = 2;
+    stage(`reading ${half1.name} (masked)`, 0);
+    await readMapInto(half1, h1, re, m);
+    stage(`reading ${half2.name} (masked)`, 0.05);
+    await readMapInto(half2, h2, im, m);
+    result.curves.masked = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (masked)", 0.1 + 0.9 * f)).fsc;
+  }
+  return result;
+}

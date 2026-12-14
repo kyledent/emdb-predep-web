@@ -1,10 +1,10 @@
 // "Compute FSC here" panel under the half-map field. The half maps are read from disk by a
 // background worker (js/fscworker.js) in this browser; nothing is uploaded.
-import { BYTES_PER_VOXEL } from "./fsccompute.js?v=e4ee047b4f";
-import { describeFsc, halfBit, halfmapFindings } from "./fsc.js?v=e4ee047b4f";
+import { BYTES_PER_VOXEL } from "./fsccompute.js?v=5aacf0107b";
+import { describeFsc, halfBit, halfmapFindings } from "./fsc.js?v=5aacf0107b";
 
-export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels, ~320 MB: fine, but takes a while
-export const MAX_VOXELS = 420 ** 3;    // ~74 M voxels, ~900 MB: beyond this browsers tend to run out of memory
+export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels: fine, but takes a while
+export const MAX_BYTES = 0.9e9;        // ~420^3 unmasked, ~380^3 with a mask: beyond this browsers tend to run out of memory
 export const SAVED = "fsc.halfmaps";   // key in state.headers (saved with the draft, without the maps)
 
 let run = null;                         // {worker, stage, value} while a computation runs (not saved)
@@ -17,7 +17,7 @@ export function clearHalfmapFsc(state) {
   if (state.headers.fsc?.source?.startsWith("half maps")) delete state.headers.fsc;
 }
 
-function plot(saved, claimed) {
+function plot(saved, curves, claimed) {
   const W = 420, H = 190, L = 34, R = 10, T = 10, B = 30;
   const fmax = saved.freq[saved.freq.length - 1];
   const x = (f) => L + ((W - L - R) * f) / fmax, y = (v) => T + ((H - T - B) * (1 - v)) / 1.2;   // y from -0.2 to 1
@@ -32,7 +32,7 @@ function plot(saved, claimed) {
   const claim = claimed && 1 / claimed <= fmax ? `<line class="claim" x1="${x(1 / claimed)}" x2="${x(1 / claimed)}" y1="${T}" y2="${H - B}"/>` : "";
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="FSC curves" class="fsc-plot">${ticks.join("")}
     <line class="t143" x1="${L}" x2="${W - R}" y1="${y(0.143)}" y2="${y(0.143)}"/>${line(hb, "halfbit")}${claim}
-    ${line(saved.curves.unmasked, "unmasked")}${saved.curves.masked ? line(saved.curves.masked, "masked") : ""}
+    ${line(curves.unmasked, "unmasked")}${curves.random ? line(curves.random, "random") : ""}${curves.masked ? line(curves.masked, "masked") : ""}${curves.corrected ? line(curves.corrected, "corrected") : ""}
     <text x="${(W + L) / 2}" y="${H - 3}" text-anchor="middle">resolution (Å)</text></svg>`;
 }
 
@@ -58,7 +58,7 @@ export function renderFscPanel(ctx) {
   } else if (halves.length === 2) {
     const voxels = hd?.dims ? hd.dims.reduce((a, b) => a * b, 1) : null;
     const need = voxels ? voxels * BYTES_PER_VOXEL + (maskFile ? voxels * 4 : 0) : null;
-    if (voxels && voxels > MAX_VOXELS) {
+    if (need && need > MAX_BYTES) {
       box.append(h("div", { class: "msg warning" }, `These half maps are ${hd.dims.join("×")} voxels: computing the FSC here would need about ${mb(need)} of memory, `,
         "more than a browser reliably gets. Run ", h("code", {}, "emdb-predep check"), " (or the desktop app) instead."));
     } else {
@@ -69,7 +69,8 @@ export function renderFscPanel(ctx) {
         h("label", { class: "small", title: maskFile ? "" : "pick a mask under Masks to also get a masked FSC" }, useMask,
           maskFile ? `also masked, with ${maskFile.name}` : "masked (pick a mask under Mask(s) below)")),
         h("div", { class: "msg info" }, "Read from disk and computed in this browser; nothing is uploaded.",
-          need ? ` Needs about ${mb(need)} of memory${voxels > WARN_VOXELS ? " and may take a few minutes" : ""}.` : ""));
+          need ? ` Needs about ${mb(need)} of memory${voxels > WARN_VOXELS || (maskFile && voxels > 220 ** 3) ? " and may take a few minutes" : ""}.` : "",
+          maskFile ? " With a mask it also computes the phase-randomised masked FSC, to correct for the mask (about 2.5× the time)." : ""));
     }
   } else if (halves.length > 2) {
     box.append(h("div", { class: "msg warning" }, `${halves.length} files are chosen as half maps: choose exactly two to compute their FSC.`));
@@ -83,13 +84,20 @@ export function renderFscPanel(ctx) {
   if (saved) {
     const r = halfmapFindings(saved, claimed);
     box.append(
-      h("div", {}, h("b", {}, `Half-map FSC (${r.label}${r.label === "masked" ? ", no phase-randomisation correction" : ""}): `), describeFsc(r.summary)),
+      h("div", {}, h("b", {}, `Half-map FSC (${r.label}): `), describeFsc(r.summary)),
+      r.summary?.res_0143_masked_uncorrected !== undefined ? h("div", { class: "msg info" },
+        r.summary.res_0143_masked_uncorrected == null ? "Before the correction the masked FSC never dropped below 0.143"
+          : `Before the correction the masked FSC reached 0.143 at ${r.summary.res_0143_masked_uncorrected.toFixed(2)} Å`,
+        saved.randShell ? `; phases randomised beyond ${(1 / saved.freq[saved.randShell - 1]).toFixed(1)} Å, where the unmasked FSC drops below 0.8.` : " (the unmasked FSC never drops below 0.8, so nothing was randomised).",
+        saved.mask ? ` Mask: ${(100 * saved.mask.fraction_inside).toFixed(0)}% of the box inside, ${saved.mask.boundary_voxels && !saved.mask.soft_voxels ? "hard edge (binary)" : `edge about ${saved.mask.edge_width_A == null ? "–" : saved.mask.edge_width_A.toFixed(1)} Å wide`}.` : "") : null,
       h("div", { class: "fsc-findings" }, r.findings.length ? r.findings.map((f) => h("div", { class: `msg ${f.level}` }, f.message))
         : h("div", { class: "msg info" }, "No problems found in the curve.")),
-      h("div", { html: plot(saved, claimed) }),
-      h("div", { class: "msg info" }, h("span", { class: "key masked" }, "masked"), " ", h("span", { class: "key unmasked" }, "unmasked"), " ",
+      h("div", { html: plot(saved, r.curves, claimed) }),
+      h("div", { class: "msg info" }, ...(r.curves.corrected ? [h("span", { class: "key corrected" }, "masked, corrected"), " ", h("span", { class: "key masked" }, "masked, uncorrected"), " "] : []),
+        ...(r.curves.random ? [h("span", { class: "key random" }, "phase-randomised, masked"), " "] : []),
+        h("span", { class: "key unmasked" }, "unmasked"), " ",
         h("span", { class: "key halfbit" }, "½-bit"), " ", h("span", { class: "key t143" }, "0.143"), claimed ? [" ", h("span", { class: "key claim" }, `claimed ${claimed} Å`)] : null,
-        ` · from ${saved.files.join(" + ")}${saved.mask ? ` with mask ${saved.mask}` : ""}, ${new Date(saved.when).toLocaleString()}.`,
+        ` · from ${saved.files.join(" + ")}${saved.maskName ? ` with mask ${saved.maskName}` : ""}, ${new Date(saved.when).toLocaleString()}.`,
         " Curve-shape checks use the unmasked curve, as EMDB's Validation Analysis does."));
   }
   return box;
@@ -108,7 +116,7 @@ function pairProblem([a, b], state) {
 
 function start(ctx, [half1, half2], mask) {
   const { state } = ctx;
-  const worker = new Worker(new URL("./fscworker.js?v=e4ee047b4f", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./fscworker.js?v=5aacf0107b", import.meta.url), { type: "module" });
   run = { worker, stage: "starting", value: 0 };
   const notes = [];
   worker.onmessage = ({ data: m }) => {
@@ -122,8 +130,8 @@ function start(ctx, [half1, half2], mask) {
     worker.terminate(); run = null;
     if (m.type === "error") { ctx.render(); alertIn(ctx, m.text); return; }
     const res = m.result;
-    state.headers[SAVED] = { files: [half1.name, half2.name], mask: res.curves.masked ? mask.name : null, when: Date.now(),
-      freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing,
+    state.headers[SAVED] = { files: [half1.name, half2.name], maskName: res.curves.masked ? mask.name : null, when: Date.now(),
+      freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, mask: res.mask,
       curves: Object.fromEntries(Object.entries(res.curves).map(([k, v]) => [k, v.map((x) => +x.toFixed(5))])) };
     const r = halfmapFindings(state.headers[SAVED], null);
     if (r.summary) state.headers.fsc = { source: `half maps (computed here, ${r.label})`, ...r.summary };

@@ -24,7 +24,10 @@ organisms (see below).
 - **Half-map FSC in the browser.** Under Files → Half maps, "Compute FSC from the
   half maps" reads both maps (and optionally a mask) from disk in a background
   worker (`js/fscworker.js`, `js/fsccompute.js`) and shows the crossings, the
-  claimed-resolution check, EMDB VA's curve-shape warnings and a plot. Nothing
+  claimed-resolution check, EMDB VA's curve-shape warnings and a plot. With a
+  mask it applies RELION's phase-randomisation correction (Chen et al. 2013;
+  same seeded random phases as the CLI) and checks the mask: hard or sharp
+  edge, touching the box, density left outside, mask-induced correlation. Nothing
   is uploaded. It gives the same curve as `emdb-predep check` (to 1e-6; see
   `test/fsc-halfmaps.test.mjs`, which uses small synthetic maps in
   `test/fixtures/`). Both maps are packed into one complex FFT, so memory is

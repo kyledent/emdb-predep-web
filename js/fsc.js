@@ -119,18 +119,52 @@ export function shapeWarnings(m, nyquistReached) {
   return out;
 }
 
+/** RELION's correction (as emdb_predep.fsc.corrected_fsc): masked up to shell+2, then (m - r) / (1 - r). */
+export function correctedFsc(masked, random, shell) {
+  return masked.map((m, k) => {
+    if (k + 1 <= shell + 2) return m;
+    const r = random[k];
+    return r < 1 ? (m - r) / (1 - r) : 0;
+  });
+}
+
+/** Mask warnings, same rules and thresholds as emdb_predep.fsc.mask_findings. */
+export function maskWarnings(mm, randomAtRes, resMasked, resCorrected) {
+  const out = [];
+  const w = (check, message) => out.push({ level: "warning", check, message });
+  if (!mm) return out;
+  if (mm.min < -0.01 || mm.max > 1.01) w("mask/range", `Mask values run from ${mm.min.toFixed(2)} to ${mm.max.toFixed(2)}; a mask should lie between 0 and 1.`);
+  if (mm.boundary_voxels === 0) w("mask/empty", "Mask has no edge inside the box (empty, or covering the whole box).");
+  else if (mm.soft_voxels === 0) w("mask/hard", "Mask is binary (hard-edged): a sharp edge creates correlation between the half maps at high resolution. Use a soft edge of several Å (e.g. 5–10 Å, cosine fall-off).");
+  else if (mm.edge_width_A != null && mm.edge_width_A < 3) w("mask/sharp", `Mask edge is only about ${mm.edge_width_A.toFixed(1)} Å wide: soften it to several Å (e.g. 5–10 Å) to avoid mask-induced correlation.`);
+  if (mm.max_on_box_faces > 0.01) w("mask/box_edge", "Mask reaches the edge of the box: the masked map wraps around in Fourier space; keep the mask inside the box.");
+  if (mm.density_outside != null && mm.density_outside > 0.05) w("mask/coverage", `${Math.round(100 * mm.density_outside)}% of the strong density (above 5σ of the solvent) lies outside the mask: the mask may be too tight and exclude ordered parts of the map.`);
+  if (randomAtRes != null && randomAtRes > 0.1) w("mask/random_fsc", `At the corrected resolution the phase-randomised masked FSC is still ${randomAtRes.toFixed(2)}: the mask itself creates correlation (too tight or too sharp).`);
+  if (resCorrected && (resMasked == null || resCorrected > resMasked * 1.05)) {
+    const before = resMasked == null ? "never drops below 0.143" : `gives ${resMasked.toFixed(2)} Å`;
+    w("mask/inflation", `Uncorrected masked FSC ${before} but the phase-randomisation corrected FSC gives ${resCorrected.toFixed(2)} Å: the mask inflates the resolution; report the corrected value.`);
+  }
+  return out;
+}
+
 /**
  * Findings for a computed half-map FSC, same rules as `emdb-predep check`.
- * res = {freq, curves: {unmasked, masked?}, spacing}; claimed = resolution in Å or null.
+ * res = {freq, spacing, curves: {unmasked, masked?, random?}, randShell?, mask?}; claimed in Å or null.
+ * Returns {summary, label, nyquist, findings, curves} with curves.corrected when a mask was used.
  */
 export function halfmapFindings(res, claimed, tolerance = 0.1) {
-  const label = res.curves.masked ? "masked" : "unmasked";
-  const fsc = res.curves[label];
   const shell = res.freq.map((_, k) => k + 1);
-  const s = fscSummary(res.freq, fsc, shell);
   const nyq = 2 * Math.max(...res.spacing);
+  const curves = { ...res.curves };
+  let label = "unmasked", fsc = curves.unmasked;
+  if (curves.masked) {
+    curves.corrected = res.randShell ? correctedFsc(curves.masked, curves.random, res.randShell) : curves.masked.slice();
+    label = "masked, phase-randomisation corrected";
+    fsc = curves.corrected;
+  }
+  const s = fscSummary(res.freq, fsc, shell);
   const out = [];
-  if (!s) return { summary: null, label, nyquist: nyq, findings: [{ level: "warning", check: "fsc/short", message: "Too few Fourier shells to analyse" }] };
+  if (!s) return { summary: null, label, nyquist: nyq, curves, findings: [{ level: "warning", check: "fsc/short", message: "Too few Fourier shells to analyse" }] };
   s.nyquist = nyq;
   if (s.res_0143 == null) {
     out.push({ level: "warning", check: "fsc/nyquist", message: `FSC never drops below 0.143 before Nyquist (${nyq.toFixed(2)} Å): the half maps may not be independent, or the map is over-binned.` });
@@ -138,9 +172,19 @@ export function halfmapFindings(res, claimed, tolerance = 0.1) {
     const rel = Math.abs(s.res_0143 - claimed) / claimed;
     if (rel > tolerance) out.push({ level: "warning", check: "fsc/claimed", message: `Claimed resolution ${claimed.toFixed(2)} Å differs from the half-map FSC = 0.143 estimate ${s.res_0143.toFixed(2)} Å by ${Math.round(100 * rel)}% (${label}).` });
   }
+  if (curves.masked) {
+    const resMasked = fscSummary(res.freq, curves.masked, shell)?.res_0143 ?? null;
+    let rAt = null;
+    if (res.randShell && curves.random) {
+      let i = res.freq.length - 1;
+      if (s.res_0143 != null) { let best = Infinity; res.freq.forEach((f, k) => { const d = Math.abs(f - 1 / s.res_0143); if (d < best) { best = d; i = k; } }); }
+      rAt = i + 1 > res.randShell + 2 ? curves.random[i] : null;
+    }
+    s.res_0143_masked_uncorrected = resMasked;
+    out.push(...maskWarnings(res.mask, rAt, resMasked, s.res_0143));
+  }
+  const u143 = fscSummary(res.freq, curves.unmasked, shell)?.res_0143 ?? null;
+  out.push(...shapeWarnings(shapeMetrics(curves.unmasked), u143 == null));
   if (claimed && claimed < nyq) out.push({ level: "warning", check: "fsc/claimed_nyquist", message: `Claimed resolution ${claimed.toFixed(2)} Å is finer than Nyquist ${nyq.toFixed(2)} Å.` });
-  const u = res.curves.unmasked;
-  const u143 = fscSummary(res.freq, u, shell)?.res_0143 ?? null;
-  out.push(...shapeWarnings(shapeMetrics(u), u143 == null));
-  return { summary: s, label, nyquist: nyq, findings: out };
+  return { summary: s, label, nyquist: nyq, curves, findings: out };
 }

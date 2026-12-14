@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fft3d, fscPacked, headerProblem, makeFft, readHeader, readMapInto } from "../js/fsccompute.js";
+import { fft3d, fscPacked, halfmapFsc, hash32, headerProblem, ifft3d, makeFft, randomizePacked, readHeader, readMapInto } from "../js/fsccompute.js";
 import { countPeaks, halfmapFindings, shapeMetrics } from "../js/fsc.js";
 
 const dir = new URL("./fixtures/", import.meta.url);
@@ -56,11 +56,45 @@ test("half-map FSC equals the CLI's on the same files (unmasked and masked)", as
   u.fsc.forEach((v, k) => assert.ok(Math.abs(v - expected.unmasked[k]) < 1e-6, `unmasked shell ${k + 1}`));
   mk.fsc.forEach((v, k) => assert.ok(Math.abs(v - expected.masked[k]) < 1e-6, `masked shell ${k + 1}`));
 
-  const r = halfmapFindings({ freq: u.freq, curves: { unmasked: u.fsc, masked: mk.fsc }, spacing: hd.spacing }, expected.claimed);
+});
+
+test("phase-randomisation correction and mask checks equal the CLI's (whole worker pipeline)", async () => {
+  const notes = [];
+  const res = await halfmapFsc({ half1: file("fsc_h1.synthetic-mrc"), half2: file("fsc_h2.synthetic-mrc"), mask: file("fsc_mask.synthetic-mrc") },
+    (m) => m.type === "progress" || notes.push(m));
+  assert.deepEqual(notes, []);
+  assert.equal(res.randShell, expected.randShell);
+  const near = (a, b, what) => a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 1e-6, `${what} shell ${k + 1}: ${v} vs ${b[k]}`));
+  near(res.curves.unmasked, expected.unmasked, "unmasked");
+  near(res.curves.masked, expected.masked, "masked");
+  near(res.curves.random, expected.random, "phase-randomised masked");
+  for (const [k, v] of Object.entries(expected.mask)) {
+    if (v == null) assert.equal(res.mask[k], null, k); else assert.ok(Math.abs(res.mask[k] - v) < 1e-9, `mask ${k}: ${res.mask[k]} vs ${v}`);
+  }
+  const r = halfmapFindings(res, expected.claimed);
+  near(r.curves.corrected, expected.corrected, "corrected");
+  assert.equal(r.label, "masked, phase-randomisation corrected");
   for (const [k, v] of Object.entries(expected.summary)) {
     if (v == null) assert.equal(r.summary[k], null, k); else assert.ok(Math.abs(r.summary[k] - v) < 1e-6, k);
   }
+  assert.ok(Math.abs(r.summary.res_0143_masked_uncorrected - expected.res_0143_masked_uncorrected) < 1e-6);
   assert.deepEqual(r.findings.map((f) => f.check).sort(), expected.checks);
+});
+
+test("random phases keep the randomised maps real (Hermitian) and leave low shells alone", () => {
+  const nx = 9, ny = 10, nz = 7, n = nx * ny * nz;
+  const a = Float32Array.from({ length: n }, (_, k) => Math.sin(k * 1.7) + Math.cos(k * 0.3));
+  const b = Float32Array.from({ length: n }, (_, k) => Math.cos(k * 2.1));
+  const re = Float64Array.from(a), im = Float64Array.from(b);
+  fft3d(re, im, nx, ny, nz);
+  const before = [re[1], im[1]];
+  randomizePacked(re, im, nx, ny, nz, [1, 1, 1], 1);
+  assert.deepEqual([re[1], im[1]], before);                 // shell 1 untouched
+  ifft3d(re, im, nx, ny, nz);
+  // the real and imaginary parts are the two randomised real maps; check they kept the power
+  const pow = (x) => x.reduce((s, v) => s + v * v, 0);
+  assert.ok(Math.abs(pow(re) - pow(a)) / pow(a) < 1e-9 && Math.abs(pow(im) - pow(b)) / pow(b) < 1e-9);
+  assert.deepEqual([0, 1, 2].map(hash32), [0, 1753845952, 3507691905]);
 });
 
 test("mismatched half maps are refused before any work", () => {
