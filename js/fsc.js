@@ -188,3 +188,44 @@ export function halfmapFindings(res, claimed, tolerance = 0.1) {
   if (claimed && claimed < nyq) out.push({ level: "warning", check: "fsc/claimed_nyquist", message: `Claimed resolution ${claimed.toFixed(2)} Å is finer than Nyquist ${nyq.toFixed(2)} Å.` });
   return { summary: s, label, nyquist: nyq, curves, findings: out };
 }
+
+// ---- spherical mask radius search (same as emdb_predep.fsc) -------------------------------------
+
+export const DIP_MARGIN = 0.1;
+
+/** Resolution of the LAST downward crossing (after which the FSC stays below); null if it ends above. */
+export function lastCrossing(freq, fsc, t = 0.143) {
+  if (fsc[fsc.length - 1] >= t) return null;
+  let last = -1;
+  fsc.forEach((v, k) => { if (v >= t) last = k; });
+  if (last < 0) return 1 / freq[0];
+  const i = last + 1, f0 = freq[i - 1], f1 = freq[i], c0 = fsc[i - 1], c1 = fsc[i];
+  return 1 / (c0 !== c1 ? f0 + ((c0 - t) * (f1 - f0)) / (c0 - c1) : f1);
+}
+
+/** True if the FSC drops below t and later climbs back above t + DIP_MARGIN. */
+export function hasDip(fsc, t = 0.143) {
+  const i = fsc.findIndex((v) => v < t);
+  return i >= 0 && Math.max(...fsc.slice(i)) > t + DIP_MARGIN;
+}
+
+const ROW_FLAGS = (c) => c.startsWith("mask/") || c === "fsc/claimed" || c === "fsc/nyquist";
+
+/**
+ * Table rows for a mask radius search result (from maskSearch): per radius the corrected crossings,
+ * first and last 0.143 crossing, dip, uncorrected 0.143 and flags (same as the CLI's table).
+ */
+export function maskSearchRows(res, claimed) {
+  const shell = res.freq.map((_, k) => k + 1);
+  const unm = fscSummary(res.freq, res.curves.unmasked, shell);
+  const unmasked = { ...unm, res_0143_last: lastCrossing(res.freq, res.curves.unmasked), dip: hasDip(res.curves.unmasked) };
+  const rows = res.rows.map((row) => {
+    const r = halfmapFindings({ freq: res.freq, spacing: res.spacing, randShell: res.randShell, mask: row.mask,
+      curves: { unmasked: res.curves.unmasked, ...row.curves } }, claimed);
+    const c = r.curves.corrected;
+    return { radius: row.radius, ...r.summary, res_0143_uncorrected: r.summary?.res_0143_masked_uncorrected ?? null,
+      res_0143_last: lastCrossing(res.freq, c), dip: hasDip(c), mask: row.mask, corrected: c,
+      flags: r.findings.map((x) => x.check).filter(ROW_FLAGS).sort() };
+  });
+  return { unmasked, rows };
+}

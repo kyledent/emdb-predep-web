@@ -110,3 +110,53 @@ test("shape metrics and peak counting follow VA", () => {
   const cliff = [...Array(10).fill(1), ...Array(15).fill(0)];
   assert.ok(shapeMetrics(cliff).largest_gradient > 0.1);
 });
+
+test("spherical mask radius search equals the CLI's (fsc-mask-search), box and density centre", async () => {
+  const { maskSearch } = await import("../js/fsccompute.js");
+  const { maskSearchRows } = await import("../js/fsc.js");
+  const { parseRadii } = await import("../js/fscpanel.js");
+  const near = (a, b, what, tol = 1e-6) => assert.ok(a == null ? b == null : Math.abs(a - b) < tol, `${what}: ${a} vs ${b}`);
+  for (const center of ["box", "density"]) {
+    const exp = expected.search[center];
+    const res = await maskSearch({ half1: file("fsc_h1.synthetic-mrc"), half2: file("fsc_h2.synthetic-mrc") },
+      { ...expected.search_opts, center });
+    res.center.forEach((v, k) => near(v, exp.center[k], `${center} centre ${k}`, 1e-9));
+    assert.equal(res.randShell, exp.randShell);
+    const t = maskSearchRows(res, expected.claimed);
+    for (const k of ["res_0143", "res_0143_last", "res_05", "res_halfbit", "res_threesigma"]) near(t.unmasked[k], exp.unmasked[k], `${center} unmasked ${k}`);
+    assert.equal(t.unmasked.dip, exp.unmasked.dip);
+    t.rows.forEach((row, i) => {
+      const e = exp.rows[i], w = `${center} r=${e.radius}`;
+      assert.equal(row.radius, e.radius);
+      res.rows[i].curves.masked.forEach((v, k) => near(v, exp.masked[i][k], `${w} masked shell ${k + 1}`));
+      res.rows[i].curves.random.forEach((v, k) => near(v, e.fsc_random[k], `${w} random shell ${k + 1}`));
+      row.corrected.forEach((v, k) => near(v, e.fsc_corrected[k], `${w} corrected shell ${k + 1}`));
+      for (const k of ["res_0143", "res_0143_last", "res_05", "res_halfbit", "res_threesigma", "res_0143_uncorrected"]) near(row[k], e[k], `${w} ${k}`);
+      assert.equal(row.dip, e.dip, `${w} dip`);
+      for (const k of ["fraction_inside", "soft_voxels", "boundary_voxels", "max_on_box_faces"]) near(row.mask[k], e.mask[k], `${w} mask ${k}`, 1e-9);
+      assert.deepEqual(row.flags, e.flags, w);
+    });
+  }
+  {
+    assert.deepEqual(parseRadii("40:60:10"), [40, 50, 60]);
+    assert.deepEqual(parseRadii("30, 45"), [30, 45]);
+    assert.equal(parseRadii("30:10:5"), undefined);
+    assert.equal(parseRadii("a, 3"), undefined);
+  }
+});
+
+test("lastCrossing and hasDip match the CLI's helpers", async () => {
+  const { lastCrossing, hasDip } = await import("../js/fsc.js");
+  const freq = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => k / 16), fsc = [1, 0.9, 0.1, 0.05, 0.6, 0.5, 0.1, 0.0];
+  assert.ok(hasDip(fsc) && !hasDip([1, 0.5, 0.1, 0.2, 0.0]));
+  assert.ok(Math.abs(1 / lastCrossing(freq, fsc) - (freq[5] + (0.5 - 0.143) / 0.4 / 16)) < 1e-12);
+  assert.equal(lastCrossing(freq, freq.map(() => 0.9)), null);
+});
+
+test("the worker imports only names fsccompute.js exports", async () => {
+  const src = readFileSync(new URL("../js/fscworker.js", import.meta.url), "utf8");
+  const names = src.match(/import \{([^}]*)\} from "\.\/fsccompute\.js/)[1].split(",").map((s) => s.trim());
+  const mod = await import("../js/fsccompute.js");
+  for (const n of names) assert.equal(typeof mod[n], "function", n);
+  assert.ok(/data\.search \? await maskSearch/.test(src));
+});

@@ -367,3 +367,100 @@ export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
   }
   return result;
 }
+
+// ---- spherical mask radius search (same as emdb_predep.fsc.mask_radius_search) --------------
+
+export const SEARCH_BYTES_PER_VOXEL = 28;   // half maps, randomised half maps, work pair, mask: 7 float32 volumes
+
+/** Centre voxel [z, y, x] as RELION takes it: n // 2. */
+export const boxCenter = (nx, ny, nz) => [Math.floor(nz / 2), Math.floor(ny / 2), Math.floor(nx / 2)];
+
+/** Centre of mass [z, y, x] (voxels) of the averaged half maps above mean + 3 sigma; box centre if none. */
+export function densityCenter(a, b, nx, ny, nz) {
+  const n = nx * ny * nz;
+  let s = 0;
+  for (let i = 0; i < n; i++) s += (a[i] + b[i]) / 2;
+  const mean = s / n;
+  let v = 0;
+  for (let i = 0; i < n; i++) { const d = (a[i] + b[i]) / 2 - mean; v += d * d; }
+  const thr = mean + 3 * Math.sqrt(v / n);
+  let tot = 0, cz = 0, cy = 0, cx = 0;
+  for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) {
+    const w = (a[i] + b[i]) / 2;
+    if (w > thr) { tot += w; cz += w * z; cy += w * y; cx += w * x; }
+  }
+  return tot > 0 ? [cz / tot, cy / tot, cx / tot] : boxCenter(nx, ny, nz);
+}
+
+/** Soft sphere into `out` (float32): 1 inside radius (Å), raised-cosine edge over `edge` Å, 0 beyond. */
+export function sphericalMask(out, nx, ny, nz, spacing, radius, edge, [cz, cy, cx]) {
+  const [sx, sy, sz] = spacing;
+  for (let z = 0, i = 0; z < nz; z++) {
+    const dz = (z - cz) * sz;
+    for (let y = 0; y < ny; y++) {
+      const dy = (y - cy) * sy;
+      for (let x = 0; x < nx; x++, i++) {
+        const dx = (x - cx) * sx, r = Math.sqrt(dz * dz + dy * dy + dx * dx);
+        out[i] = edge <= 0 ? (r <= radius ? 1 : 0)
+          : r <= radius ? 1 : r >= radius + edge ? 0 : 0.5 * (1 + Math.cos((Math.PI * (r - radius)) / edge));
+      }
+    }
+  }
+  return out;
+}
+
+/** n radii (Å, to 0.1) from a quarter of the largest to the largest sphere whose edge fits in the box. */
+export function defaultRadii(nx, ny, nz, spacing, edge, n = 8) {
+  const [sx, sy, sz] = spacing;
+  const rmax = Math.min(nz * sz, ny * sy, nx * sx) / 2 - edge, rmin = rmax / 4;
+  return Array.from({ length: n }, (_, k) => Math.floor((rmin + (k * (rmax - rmin)) / (n - 1)) * 10 + 0.5) / 10);
+}
+
+/**
+ * Corrected masked FSC for soft spherical masks of growing radius. The phase-randomised half maps
+ * are made once (from the unmasked FSC) and reused for every radius, as the CLI does.
+ * opts: {radii (Å, or null for defaultRadii), edge (Å, default 6), center: "box" | "density" | [z, y, x]}.
+ */
+export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
+  const h1 = await readHeader(half1), h2 = await readHeader(half2);
+  const bad = headerProblem(h1, h2);
+  if (bad) throw new Error(bad);
+  const { nx, ny, nz, spacing } = h1, n = nx * ny * nz;
+  const edge = opts.edge ?? 6;
+  const radii = opts.radii?.length ? opts.radii : defaultRadii(nx, ny, nz, spacing, edge);
+  const steps = 1 + radii.length;
+  let step = 0;
+  const stage = (s, frac) => post({ type: "progress", stage: s, value: (step + frac) / steps });
+
+  const a = new Float32Array(n), b = new Float32Array(n);
+  stage(`reading ${half1.name}`, 0);
+  if (await readMapInto(half1, h1, a)) throw new Error(`${half1.name} contains NaN values`);
+  stage(`reading ${half2.name}`, 0.05);
+  if (await readMapInto(half2, h2, b)) throw new Error(`${half2.name} contains NaN values`);
+  const center = Array.isArray(opts.center) ? opts.center : opts.center === "density" ? densityCenter(a, b, nx, ny, nz) : boxCenter(nx, ny, nz);
+  let ra = Float32Array.from(a), rb = Float32Array.from(b);
+  const u = fscPacked(ra, rb, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.4 * f));
+  const below = u.fsc.findIndex((v) => v < RANDOMIZE_FSC_AT);
+  const randShell = below >= 0 ? below + 1 : null;
+  if (randShell) {
+    stage("randomising phases", 0.5);
+    randomizePacked(ra, rb, nx, ny, nz, spacing, randShell);
+    ifft3d(ra, rb, nx, ny, nz, (f) => stage("inverse transform (randomised maps)", 0.55 + 0.45 * f));
+  } else ra = rb = null;
+
+  const wr = new Float32Array(n), wi = new Float32Array(n), m = new Float32Array(n);
+  const rows = [];
+  for (const radius of radii) {
+    step++;
+    sphericalMask(m, nx, ny, nz, spacing, radius, edge, center);
+    for (let k = 0; k < n; k++) { wr[k] = a[k] * m[k]; wi[k] = b[k] * m[k]; }
+    const masked = fscPacked(wr, wi, nx, ny, nz, spacing, (f) => stage(`radius ${radius} Å: masked FSC`, 0.5 * f)).fsc;
+    let random = null;
+    if (ra) {
+      for (let k = 0; k < n; k++) { wr[k] = ra[k] * m[k]; wi[k] = rb[k] * m[k]; }
+      random = fscPacked(wr, wi, nx, ny, nz, spacing, (f) => stage(`radius ${radius} Å: phase-randomised masked FSC`, 0.5 + 0.5 * f)).fsc;
+    }
+    rows.push({ radius, curves: random ? { masked, random } : { masked }, mask: maskMetrics(m, a, b, nx, ny, nz, Math.max(...spacing)) });
+  }
+  return { nx, ny, nz, spacing, freq: u.freq, edge, center, randShell, curves: { unmasked: u.fsc }, rows };
+}

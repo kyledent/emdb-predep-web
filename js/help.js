@@ -85,7 +85,12 @@ export function helpContent(h) {
       "this corrected curve; the plot also shows the uncorrected and randomised curves. It takes about 2.5 times as long. ",
       "The mask is checked as well: a binary or sharp edge (soften it to 5–10 Å), a mask that touches the edge of the box, strong density left ",
       "outside the mask (too tight), and correlation the mask itself creates. EMDB's Validation Analysis computes only the unmasked FSC, ",
-      "so its page may show a lower resolution than your masked curve. ",
+      "so its page may show a lower resolution than your masked curve. "),
+    h("p", {}, "Under the half maps, \"Spherical mask radius search\" repeats the corrected masked FSC with soft spheres of growing radius ",
+      "(centred on the box or on the density, with an edge you choose), without needing a mask file. The table gives, for each radius, the first ",
+      "0.143 crossing (what EMDB's Validation Analysis reports, for the unmasked curve), the last one (where the FSC finally stays below 0.143), ",
+      "whether the curve dips and recovers, and the mask warnings. It shows how much your resolution depends on masking, and which masks remove ",
+      "an early dip without cutting into the density. Same as ", code("emdb-predep fsc-mask-search"), ". ",
       "The result is saved with the draft, but not the maps: pick them again to recompute."),
 
     h("h4", { id: "help-save" }, "Saving partial progress"),

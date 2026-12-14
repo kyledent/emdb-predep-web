@@ -1,13 +1,13 @@
-import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=5aacf0107b";
-import * as tax from "./taxonomy.js?v=5aacf0107b";
-import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=5aacf0107b";
-import { harvestFile, readMrcHeader } from "./harvest.js?v=5aacf0107b";
-import { describeFsc, summariseFscXml } from "./fsc.js?v=5aacf0107b";
-import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=5aacf0107b";
-import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=5aacf0107b";
-import { helpContent } from "./help.js?v=5aacf0107b";
-import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=5aacf0107b";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=5aacf0107b";
+import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=bf1248b1b9";
+import * as tax from "./taxonomy.js?v=bf1248b1b9";
+import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=bf1248b1b9";
+import { harvestFile, readMrcHeader } from "./harvest.js?v=bf1248b1b9";
+import { describeFsc, summariseFscXml } from "./fsc.js?v=bf1248b1b9";
+import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=bf1248b1b9";
+import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=bf1248b1b9";
+import { helpContent } from "./help.js?v=bf1248b1b9";
+import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=bf1248b1b9";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=bf1248b1b9";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -364,7 +364,7 @@ function renderFileField(f) {
       if (f.item === "files.half_maps" && files.length === 1 && prev.length === 1 && names.length === 1 && names[0] === prev[0].name) files = [prev[0], files[0]];
       rememberPaths(state, files);
       picked[f.item] = files;
-      if (f.item === "files.half_maps" || f.item === "files.masks") clearHalfmapFsc(state);
+      if (f.item === "files.half_maps" || f.item === "files.masks") clearHalfmapFsc(state, f.item);
       if (isMap) state.headers[f.item] = await Promise.all(files.map((fl) => readMrcHeader(fl).catch((err) => ({ name: fl.name, error: String(err) }))));
       if (f.item === "files.fsc_xml") {
         const fsc = summariseFscXml(await files[0].text());
@@ -385,7 +385,7 @@ function renderFileField(f) {
     names.length ? h("div", { class: "row" }, h("button", { class: "link small", type: "button", onclick: () => {
       delete state.headers[f.item]; delete picked[f.item];
       if (state.headers.fsc?.source === names[0]) delete state.headers.fsc;
-      if (f.item === "files.half_maps" || f.item === "files.masks") clearHalfmapFsc(state);
+      if (f.item === "files.half_maps" || f.item === "files.masks") clearHalfmapFsc(state, f.item);
       setValue(f.item, null); render(); } }, "clear")) : null,
     facts, h("div", { class: "msg" }), h("div", { class: "src" }),
     f.item === "files.half_maps" ? renderFscPanel({ h, state, save, render, picked }) : null);

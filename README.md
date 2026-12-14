@@ -27,7 +27,10 @@ organisms (see below).
   claimed-resolution check, EMDB VA's curve-shape warnings and a plot. With a
   mask it applies RELION's phase-randomisation correction (Chen et al. 2013;
   same seeded random phases as the CLI) and checks the mask: hard or sharp
-  edge, touching the box, density left outside, mask-induced correlation. Nothing
+  edge, touching the box, density left outside, mask-induced correlation.
+  A spherical mask radius search (same as `emdb-predep fsc-mask-search`) gives
+  a table and plot of corrected FSCs for soft spheres of growing radius, with
+  first and last 0.143 crossings and whether the curve dips and recovers. Nothing
   is uploaded. It gives the same curve as `emdb-predep check` (to 1e-6; see
   `test/fsc-halfmaps.test.mjs`, which uses small synthetic maps in
   `test/fixtures/`). Both maps are packed into one complex FFT, so memory is

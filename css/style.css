@@ -146,6 +146,19 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .fsc-plot .corrected, .key.corrected { stroke: var(--accent); color: var(--accent); stroke-width: 2; }
 .fsc-plot .masked, .key.masked { stroke: var(--accent); color: var(--accent); stroke-dasharray: 5 3; opacity: 0.6; }
 .fsc-plot .random, .key.random { stroke: var(--err); color: var(--err); stroke-dasharray: 2 2; opacity: 0.7; }
+.fsc-plot .search, .key.search { stroke: var(--accent); color: var(--accent); stroke-width: 1.4; }
+.fsc-search { margin-top: 8px; }
+.fsc-search summary { cursor: pointer; font-weight: 600; }
+.fsc-search input.num { width: 5em; display: inline-block; }
+.fsc-search input.radii { width: 16em; display: inline-block; }
+.fsc-search select { width: auto; display: inline-block; }
+.fsc-search-result { margin-top: 10px; max-width: 100%; overflow-x: auto; }
+.fsc-table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+.fsc-table td { padding: 2px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.fsc-table td:last-child { text-align: left; white-space: normal; }
+.fsc-table thead td { color: var(--muted); }
+.fsc-table tr.unm td { color: var(--muted); }
+.fsc-table tr.flagged td:last-child { color: var(--warn); }
 .fsc-plot .unmasked, .key.unmasked { stroke: var(--muted); color: var(--muted); }
 .fsc-plot .halfbit, .key.halfbit { stroke: var(--warn); color: var(--warn); stroke-dasharray: 4 3; }
 .fsc-plot .t143, .key.t143 { stroke: var(--ok); color: var(--ok); stroke-dasharray: 1 3; }
