@@ -26,8 +26,12 @@ organisms (see below).
   worker (`js/fscworker.js`, `js/fsccompute.js`) and shows the crossings, the
   claimed-resolution check, EMDB VA's curve-shape warnings and a plot. With a
   mask it applies RELION's phase-randomisation correction (Chen et al. 2013;
-  same seeded random phases as the CLI) and checks the mask: hard or sharp
-  edge, touching the box, density left outside, mask-induced correlation.
+  same seeded random phases and RELION's exact randomisation boundaries as the
+  CLI) and checks the mask: hard or sharp edge, touching the box, density left
+  outside, mask-induced correlation. Low-pass filtered half maps are detected
+  from the shell power (crossings stop at the filter edge), and an early dip in
+  the unmasked FSC is tested for each mask by randomising only the dip shells,
+  so a mask cannot hide a real dip.
   A spherical mask radius search (same as `emdb-predep fsc-mask-search`) gives
   a table and plot of corrected FSCs for soft spheres of growing radius, with
   first and last 0.143 crossings and whether the curve dips and recovers. Nothing

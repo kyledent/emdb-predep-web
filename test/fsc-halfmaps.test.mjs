@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fft3d, fscPacked, halfmapFsc, hash32, headerProblem, ifft3d, makeFft, randomizePacked, readHeader, readMapInto } from "../js/fsccompute.js";
-import { countPeaks, halfmapFindings, shapeMetrics } from "../js/fsc.js";
+import { beyondShell, fft3d, fscPacked, halfmapFsc, hash32, headerProblem, ifft3d, inShells, makeFft, maskSearch, randomizePacked, readHeader, readMapInto } from "../js/fsccompute.js";
+import { bandLimitShell, countPeaks, halfmapFindings, maskSearchRows, shapeMetrics } from "../js/fsc.js";
 
 const dir = new URL("./fixtures/", import.meta.url);
 const file = (n) => new File([readFileSync(new URL(n, dir))], n);
@@ -58,43 +58,96 @@ test("half-map FSC equals the CLI's on the same files (unmasked and masked)", as
 
 });
 
-test("phase-randomisation correction and mask checks equal the CLI's (whole worker pipeline)", async () => {
-  const notes = [];
-  const res = await halfmapFsc({ half1: file("fsc_h1.synthetic-mrc"), half2: file("fsc_h2.synthetic-mrc"), mask: file("fsc_mask.synthetic-mrc") },
-    (m) => m.type === "progress" || notes.push(m));
-  assert.deepEqual(notes, []);
-  assert.equal(res.randShell, expected.randShell);
-  const near = (a, b, what) => a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 1e-6, `${what} shell ${k + 1}: ${v} vs ${b[k]}`));
-  near(res.curves.unmasked, expected.unmasked, "unmasked");
-  near(res.curves.masked, expected.masked, "masked");
-  near(res.curves.random, expected.random, "phase-randomised masked");
-  for (const [k, v] of Object.entries(expected.mask)) {
-    if (v == null) assert.equal(res.mask[k], null, k); else assert.ok(Math.abs(res.mask[k] - v) < 1e-9, `mask ${k}: ${res.mask[k]} vs ${v}`);
-  }
-  const r = halfmapFindings(res, expected.claimed);
-  near(r.curves.corrected, expected.corrected, "corrected");
-  assert.equal(r.label, "masked, phase-randomisation corrected");
-  for (const [k, v] of Object.entries(expected.summary)) {
-    if (v == null) assert.equal(r.summary[k], null, k); else assert.ok(Math.abs(r.summary[k] - v) < 1e-6, k);
-  }
-  assert.ok(Math.abs(r.summary.res_0143_masked_uncorrected - expected.res_0143_masked_uncorrected) < 1e-6);
-  assert.deepEqual(r.findings.map((f) => f.check).sort(), expected.checks);
+const dipExpected = JSON.parse(readFileSync(new URL("fsc_dip_expected.json", dir)));
+const SETS = [["fsc", expected], ["fsc_dip", dipExpected]];
+const near = (a, b, what, tol = 1e-6) => assert.ok(a == null ? b == null : Math.abs(a - b) < tol, `${what}: ${a} vs ${b}`);
+const RES_TOL = 1e-4;   // Å: crossings interpolate between shells, and the correction divides by (1 - null)
+// Beyond the band limit of filtered maps the curves are round-off (float32 here, float64 in the CLI): compare in band only.
+let BAND = null;
+const nearAll = (a, b, what, tol) => {
+  assert.equal(a.length, b.length, what);
+  a.slice(0, BAND || a.length).forEach((v, k) => near(v, b[k], `${what} shell ${k + 1}`, tol));
+};
+
+for (const [name, exp] of SETS) {
+  test(`${name}: whole worker pipeline (RELION correction, band limit, dip test, mask checks) equals the CLI's`, async () => {
+    BAND = exp.band;
+    const notes = [];
+    const res = await halfmapFsc({ half1: file(`${name}_h1.synthetic-mrc`), half2: file(`${name}_h2.synthetic-mrc`), mask: file(`${name}_mask.synthetic-mrc`) },
+      (m) => m.type === "progress" || notes.push(m));
+    assert.deepEqual(notes, []);
+    assert.equal(res.randShell, exp.randShell);
+    assert.equal(res.band, exp.band);
+    assert.deepEqual(res.dip, exp.dip);
+    nearAll(res.curves.unmasked, exp.unmasked, "unmasked");
+    nearAll(res.curves.masked, exp.masked, "masked");
+    nearAll(res.curves.random, exp.random, "phase-randomised masked");
+    if (exp.dipNull) nearAll(res.curves.dipNull, exp.dipNull, "dip-band null"); else assert.equal(res.curves.dipNull, undefined);
+    for (const [k, v] of Object.entries(exp.mask)) near(res.mask[k], v, `mask ${k}`, 1e-9);
+    const r = halfmapFindings(res, exp.claimed);
+    nearAll(r.curves.corrected, exp.corrected, "corrected");
+    nearAll(r.curves.tested, exp.tested, "dip-tested", 1e-5);   // (m - n) / (1 - n) amplifies differences
+    assert.ok(r.label.startsWith("masked, phase-randomisation corrected"));
+    for (const [k, v] of Object.entries(exp.summary)) near(r.summary[k], v, k, RES_TOL);
+    near(r.summary.res_0143_masked_uncorrected, exp.res_0143_masked_uncorrected, "uncorrected 0.143", RES_TOL);
+    assert.deepEqual(r.findings.map((f) => f.check).sort(), exp.checks);
+  });
+
+  test(`${name}: spherical mask radius search equals the CLI's (box and density centre)`, async () => {
+    BAND = exp.band;
+    for (const center of ["box", "density"]) {
+      const e = exp.search[center];
+      const res = await maskSearch({ half1: file(`${name}_h1.synthetic-mrc`), half2: file(`${name}_h2.synthetic-mrc`) }, { ...exp.search_opts, center });
+      res.center.forEach((v, k) => near(v, e.center[k], `${center} centre ${k}`, 1e-9));
+      assert.equal(res.randShell, e.randShell);
+      assert.equal(res.band, e.band);
+      assert.deepEqual(res.dip, e.dip);
+      const t = maskSearchRows(res, exp.claimed);
+      for (const k of ["res_0143", "res_0143_last", "res_05", "res_halfbit", "res_threesigma"]) near(t.unmasked[k], e.unmasked[k], `${center} unmasked ${k}`, RES_TOL);
+      assert.equal(t.unmasked.dip, e.unmasked.dip);
+      t.rows.forEach((row, i) => {
+        const x = e.rows[i], w = `${center} r=${x.radius}`;
+        assert.equal(row.radius, x.radius);
+        nearAll(res.rows[i].curves.masked, x.fsc_masked, `${w} masked`);
+        nearAll(res.rows[i].curves.random, x.fsc_random, `${w} random`);
+        if (x.fsc_dip_null) nearAll(res.rows[i].curves.dipNull, x.fsc_dip_null, `${w} dip null`);
+        nearAll(row.corrected, x.fsc_corrected, `${w} corrected`);
+        nearAll(row.tested, x.fsc_dip_tested, `${w} dip-tested`, 1e-5);
+        for (const k of ["res_0143", "res_0143_last", "res_05", "res_halfbit", "res_threesigma", "res_0143_uncorrected"]) near(row[k], x[k], `${w} ${k}`, RES_TOL);
+        assert.equal(row.dip, x.dip, `${w} dip`);
+        assert.equal(row.dip_relion_curve, x.dip_relion_curve, `${w} dip (RELION curve)`);
+        for (const k of ["fraction_inside", "soft_voxels", "boundary_voxels", "max_on_box_faces"]) near(row.mask[k], x.mask[k], `${w} mask ${k}`, 1e-9);
+        assert.deepEqual(row.flags, x.flags, w);
+      });
+    }
+  });
+}
+
+test("the dip fixture exercises every new path", () => {
+  assert.equal(dipExpected.band, 14);
+  assert.deepEqual(dipExpected.dip, [3, 7]);
+  assert.ok(dipExpected.checks.includes("fsc/band_limited"));
+  assert.ok(dipExpected.search.box.rows.some((r) => r.flags.includes("mask/dip_hidden")));
+  assert.ok(bandLimitShell(dipExpected.power) === 14 && bandLimitShell(expected.power) === null);
 });
 
-test("random phases keep the randomised maps real (Hermitian) and leave low shells alone", () => {
+test("random phases keep the randomised maps real (Hermitian); RELION's boundary is radius >= shell", () => {
   const nx = 9, ny = 10, nz = 7, n = nx * ny * nz;
   const a = Float32Array.from({ length: n }, (_, k) => Math.sin(k * 1.7) + Math.cos(k * 0.3));
   const b = Float32Array.from({ length: n }, (_, k) => Math.cos(k * 2.1));
   const re = Float64Array.from(a), im = Float64Array.from(b);
   fft3d(re, im, nx, ny, nz);
   const before = [re[1], im[1]];
-  randomizePacked(re, im, nx, ny, nz, [1, 1, 1], 1);
-  assert.deepEqual([re[1], im[1]], before);                 // shell 1 untouched
+  randomizePacked(re, im, nx, ny, nz, [1, 1, 1], beyondShell(2));
+  assert.deepEqual([re[1], im[1]], before);                 // radius 1 kept
   ifft3d(re, im, nx, ny, nz);
-  // the real and imaginary parts are the two randomised real maps; check they kept the power
   const pow = (x) => x.reduce((s, v) => s + v * v, 0);
   assert.ok(Math.abs(pow(re) - pow(a)) / pow(a) < 1e-9 && Math.abs(pow(im) - pow(b)) / pow(b) < 1e-9);
   assert.deepEqual([0, 1, 2].map(hash32), [0, 1753845952, 3507691905]);
+  // boundary, as RELION's randomizePhasesBeyond: r^2 >= shell^2 (16^3 box, shell 3)
+  const sel = beyondShell(3);
+  assert.ok(sel(9) && sel(9 - 1e-9) && sel(12) && !sel(6) && !sel(4));      // r = 3, 3, 3.46 yes; 2.45, 2 no
+  assert.ok(inShells(3, 5)(0, 3) && !inShells(3, 5)(0, 6));
 });
 
 test("mismatched half maps are refused before any work", () => {
@@ -111,38 +164,12 @@ test("shape metrics and peak counting follow VA", () => {
   assert.ok(shapeMetrics(cliff).largest_gradient > 0.1);
 });
 
-test("spherical mask radius search equals the CLI's (fsc-mask-search), box and density centre", async () => {
-  const { maskSearch } = await import("../js/fsccompute.js");
-  const { maskSearchRows } = await import("../js/fsc.js");
+test("parseRadii accepts lists and ranges", async () => {
   const { parseRadii } = await import("../js/fscpanel.js");
-  const near = (a, b, what, tol = 1e-6) => assert.ok(a == null ? b == null : Math.abs(a - b) < tol, `${what}: ${a} vs ${b}`);
-  for (const center of ["box", "density"]) {
-    const exp = expected.search[center];
-    const res = await maskSearch({ half1: file("fsc_h1.synthetic-mrc"), half2: file("fsc_h2.synthetic-mrc") },
-      { ...expected.search_opts, center });
-    res.center.forEach((v, k) => near(v, exp.center[k], `${center} centre ${k}`, 1e-9));
-    assert.equal(res.randShell, exp.randShell);
-    const t = maskSearchRows(res, expected.claimed);
-    for (const k of ["res_0143", "res_0143_last", "res_05", "res_halfbit", "res_threesigma"]) near(t.unmasked[k], exp.unmasked[k], `${center} unmasked ${k}`);
-    assert.equal(t.unmasked.dip, exp.unmasked.dip);
-    t.rows.forEach((row, i) => {
-      const e = exp.rows[i], w = `${center} r=${e.radius}`;
-      assert.equal(row.radius, e.radius);
-      res.rows[i].curves.masked.forEach((v, k) => near(v, exp.masked[i][k], `${w} masked shell ${k + 1}`));
-      res.rows[i].curves.random.forEach((v, k) => near(v, e.fsc_random[k], `${w} random shell ${k + 1}`));
-      row.corrected.forEach((v, k) => near(v, e.fsc_corrected[k], `${w} corrected shell ${k + 1}`));
-      for (const k of ["res_0143", "res_0143_last", "res_05", "res_halfbit", "res_threesigma", "res_0143_uncorrected"]) near(row[k], e[k], `${w} ${k}`);
-      assert.equal(row.dip, e.dip, `${w} dip`);
-      for (const k of ["fraction_inside", "soft_voxels", "boundary_voxels", "max_on_box_faces"]) near(row.mask[k], e.mask[k], `${w} mask ${k}`, 1e-9);
-      assert.deepEqual(row.flags, e.flags, w);
-    });
-  }
-  {
-    assert.deepEqual(parseRadii("40:60:10"), [40, 50, 60]);
-    assert.deepEqual(parseRadii("30, 45"), [30, 45]);
-    assert.equal(parseRadii("30:10:5"), undefined);
-    assert.equal(parseRadii("a, 3"), undefined);
-  }
+  assert.deepEqual(parseRadii("40:60:10"), [40, 50, 60]);
+  assert.deepEqual(parseRadii("30, 45"), [30, 45]);
+  assert.equal(parseRadii("30:10:5"), undefined);
+  assert.equal(parseRadii("a, 3"), undefined);
 });
 
 test("lastCrossing and hasDip match the CLI's helpers", async () => {

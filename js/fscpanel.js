@@ -1,7 +1,7 @@
 // "Compute FSC here" panel under the half-map field. The half maps are read from disk by a
 // background worker (js/fscworker.js) in this browser; nothing is uploaded.
-import { BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=bf1248b1b9";
-import { describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=bf1248b1b9";
+import { BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=c1841b9de9";
+import { describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=c1841b9de9";
 
 export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels: fine, but takes a while
 export const MAX_BYTES = 0.9e9;        // ~420^3 unmasked, ~380^3 with a mask: beyond this browsers tend to run out of memory
@@ -22,7 +22,7 @@ export function clearHalfmapFsc(state, item) {
 /** Corrected curves of a radius search, light (small sphere) to dark (large), over the unmasked curve. */
 function plotSearch(saved, table, claimed) {
   const n = table.rows.length;
-  const lines = table.rows.map((r, i) => ({ vals: r.corrected, cls: "search", style: `opacity:${(0.3 + (0.7 * i) / Math.max(1, n - 1)).toFixed(2)}`, title: `radius ${r.radius} Å` }));
+  const lines = table.rows.map((r, i) => ({ vals: r.tested, cls: "search", style: `opacity:${(0.3 + (0.7 * i) / Math.max(1, n - 1)).toFixed(2)}`, title: `radius ${r.radius} Å` }));
   return plot(saved, { unmasked: saved.curves.unmasked }, claimed, lines);
 }
 
@@ -41,7 +41,7 @@ function plot(saved, curves, claimed, extra = []) {
   const claim = claimed && 1 / claimed <= fmax ? `<line class="claim" x1="${x(1 / claimed)}" x2="${x(1 / claimed)}" y1="${T}" y2="${H - B}"/>` : "";
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="FSC curves" class="fsc-plot">${ticks.join("")}
     <line class="t143" x1="${L}" x2="${W - R}" y1="${y(0.143)}" y2="${y(0.143)}"/>${line(hb, "halfbit")}${claim}
-    ${line(curves.unmasked, "unmasked")}${curves.random ? line(curves.random, "random") : ""}${curves.masked ? line(curves.masked, "masked") : ""}${curves.corrected ? line(curves.corrected, "corrected") : ""}${extra.map((e) => line(e.vals, e.cls, e.style, e.title)).join("")}
+    ${line(curves.unmasked, "unmasked")}${curves.random ? line(curves.random, "random") : ""}${curves.masked ? line(curves.masked, "masked") : ""}${curves.corrected ? line(curves.corrected, "corrected") : ""}${curves.tested && saved.dip ? line(curves.tested, "tested") : ""}${extra.map((e) => line(e.vals, e.cls, e.style, e.title)).join("")}
     <text x="${(W + L) / 2}" y="${H - 3}" text-anchor="middle">resolution (Å)</text></svg>`;
 }
 
@@ -98,12 +98,13 @@ export function renderFscPanel(ctx) {
       r.summary?.res_0143_masked_uncorrected !== undefined ? h("div", { class: "msg info" },
         r.summary.res_0143_masked_uncorrected == null ? "Before the correction the masked FSC never dropped below 0.143"
           : `Before the correction the masked FSC reached 0.143 at ${r.summary.res_0143_masked_uncorrected.toFixed(2)} Å`,
-        saved.randShell ? `; phases randomised beyond ${(1 / saved.freq[saved.randShell - 1]).toFixed(1)} Å, where the unmasked FSC drops below 0.8.` : " (the unmasked FSC never drops below 0.8, so nothing was randomised).",
+        saved.randShell ? `; phases randomised from ${(1 / saved.freq[saved.randShell - 1]).toFixed(1)} Å, where the unmasked FSC drops below 0.8 (as RELION).` : " (the unmasked FSC never drops below 0.8, so nothing was randomised).",
         saved.mask ? ` Mask: ${(100 * saved.mask.fraction_inside).toFixed(0)}% of the box inside, ${saved.mask.boundary_voxels && !saved.mask.soft_voxels ? "hard edge (binary)" : `edge about ${saved.mask.edge_width_A == null ? "–" : saved.mask.edge_width_A.toFixed(1)} Å wide`}.` : "") : null,
       h("div", { class: "fsc-findings" }, r.findings.length ? r.findings.map((f) => h("div", { class: `msg ${f.level}` }, f.message))
         : h("div", { class: "msg info" }, "No problems found in the curve.")),
       h("div", { html: plot(saved, r.curves, claimed) }),
-      h("div", { class: "msg info" }, ...(r.curves.corrected ? [h("span", { class: "key corrected" }, "masked, corrected"), " ", h("span", { class: "key masked" }, "masked, uncorrected"), " "] : []),
+      h("div", { class: "msg info" }, ...(r.curves.corrected ? [h("span", { class: "key corrected" }, "masked, corrected (RELION)"), " ",
+        ...(saved.dip ? [h("span", { class: "key tested" }, "corrected, dip shells tested"), " "] : []), h("span", { class: "key masked" }, "masked, uncorrected"), " "] : []),
         ...(r.curves.random ? [h("span", { class: "key random" }, "phase-randomised, masked"), " "] : []),
         h("span", { class: "key unmasked" }, "unmasked"), " ",
         h("span", { class: "key halfbit" }, "½-bit"), " ", h("span", { class: "key t143" }, "0.143"), claimed ? [" ", h("span", { class: "key claim" }, `claimed ${claimed} Å`)] : null,
@@ -153,13 +154,16 @@ export function parseRadii(text) {
 function searchResults(ctx, saved, claimed) {
   const { h } = ctx;
   const table = maskSearchRows(saved, claimed);
-  const f = (r) => (r == null ? "beyond Nyquist" : r.toFixed(2));
+  const f = (r) => (r == null ? (saved.band ? "beyond band limit" : "beyond Nyquist") : r.toFixed(2));
   const u = table.unmasked;
   const tr = (cells, cls) => h("tr", { class: cls || null }, ...cells.map((c) => h("td", {}, c)));
   const c = saved.center.map((v) => v.toFixed(1)).join(", ");
   return h("div", { class: "fsc-search-result" },
     h("div", {}, h("b", {}, "Spherical mask radius search"), ` · centre (z, y, x) ${c} voxels (${saved.centerMode}), edge ${saved.edge} Å`,
-      saved.randShell ? `, phases randomised beyond ${(1 / saved.freq[saved.randShell - 1]).toFixed(1)} Å` : ", nothing randomised (the unmasked FSC stays above 0.8)"),
+      saved.randShell ? `, phases randomised from ${(1 / saved.freq[saved.randShell - 1]).toFixed(1)} Å (as RELION)` : ", nothing randomised (the unmasked FSC stays above 0.8)"),
+    saved.band ? h("div", { class: "msg warning" }, `The half maps are low-pass filtered: no signal beyond ${(1 / saved.freq[saved.band - 1]).toFixed(2)} Å, so crossings stop there ("beyond the band limit").`) : null,
+    saved.dip ? h("div", { class: "msg info" }, `The unmasked FSC dips in shells ${saved.dip[0]}–${saved.dip[1]} (${(1 / saved.freq[saved.dip[0] - 1]).toFixed(1)}–${(1 / saved.freq[saved.dip[1] - 1]).toFixed(1)} Å). `,
+      "For each mask those shells are tested by randomising only them: a dip counts as removed only if the masked FSC there beats what leaks in through the mask from stronger shells.") : null,
     h("table", { class: "fsc-table" },
       h("thead", {}, tr(["radius (Å)", "inside", "0.143", "0.143 last", "dip", "½-bit", "0.5", "uncorrected 0.143", "flags"])),
       h("tbody", {}, tr(["unmasked", "", f(u.res_0143), f(u.res_0143_last), u.dip ? "yes" : "no", f(u.res_halfbit), f(u.res_05), "", ""], "unm"),
@@ -169,7 +173,7 @@ function searchResults(ctx, saved, claimed) {
       "0.143 last is where the FSC finally stays below; dip means the curve climbs back above 0.243 after its first crossing. ",
       "Flags are the same mask checks as above (hover a curve for its radius)."),
     h("div", { html: plotSearch(saved, table, claimed) }),
-    h("div", { class: "msg info" }, h("span", { class: "key search" }, "corrected, small → large radius"), " ", h("span", { class: "key unmasked" }, "unmasked"), " ",
+    h("div", { class: "msg info" }, h("span", { class: "key search" }, saved.dip ? "corrected, dip tested, small → large radius" : "corrected, small → large radius"), " ", h("span", { class: "key unmasked" }, "unmasked"), " ",
       h("span", { class: "key halfbit" }, "½-bit"), " ", h("span", { class: "key t143" }, "0.143"),
       ` · from ${saved.files.join(" + ")}, ${new Date(saved.when).toLocaleString()}.`));
 }
@@ -187,7 +191,7 @@ function pairProblem([a, b], state) {
 
 function start(ctx, [half1, half2], mask, search = null) {
   const { state } = ctx;
-  const worker = new Worker(new URL("./fscworker.js?v=bf1248b1b9", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./fscworker.js?v=c1841b9de9", import.meta.url), { type: "module" });
   run = { worker, stage: "starting", value: 0 };
   const notes = [];
   worker.onmessage = ({ data: m }) => {
@@ -204,14 +208,14 @@ function start(ctx, [half1, half2], mask, search = null) {
     const r5 = (v) => v.map((x) => +x.toFixed(5));
     if (search) {
       state.headers[SEARCH] = { files: [half1.name, half2.name], when: Date.now(), edge: res.edge, center: res.center, centerMode: search.center,
-        freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, curves: { unmasked: r5(res.curves.unmasked) },
+        freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, curves: { unmasked: r5(res.curves.unmasked) },
         rows: res.rows.map((row) => ({ radius: row.radius, mask: row.mask, curves: Object.fromEntries(Object.entries(row.curves).map(([k, v]) => [k, r5(v)])) })) };
       ctx.save(); ctx.render();
       for (const n of notes) alertIn(ctx, n);
       return;
     }
     state.headers[SAVED] = { files: [half1.name, half2.name], maskName: res.curves.masked ? mask.name : null, when: Date.now(),
-      freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, mask: res.mask,
+      freq: res.freq.map((v) => +v.toPrecision(6)), spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, mask: res.mask,
       curves: Object.fromEntries(Object.entries(res.curves).map(([k, v]) => [k, v.map((x) => +x.toFixed(5))])) };
     const r = halfmapFindings(state.headers[SAVED], null);
     if (r.summary) state.headers.fsc = { source: `half maps (computed here, ${r.label})`, ...r.summary };

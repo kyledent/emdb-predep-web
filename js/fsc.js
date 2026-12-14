@@ -78,7 +78,8 @@ const fmt = (r) => (r == null ? "beyond Nyquist" : `${r.toFixed(2)} Å`);
 /** One-line description, e.g. "0.143 → 3.10 Å, ½-bit → 3.25 Å, 3σ → 2.98 Å (0.5 → 3.9 Å)". */
 export function describeFsc(s) {
   if (!s) return "";
-  return `0.143 → ${fmt(s.res_0143)}, ½-bit → ${fmt(s.res_halfbit)}, 3σ → ${fmt(s.res_threesigma)}, 0.5 → ${fmt(s.res_05)}`;
+  const f = (r) => (r == null && s.band_limit ? `beyond the band limit (${s.band_limit.toFixed(1)} Å)` : fmt(r));
+  return `0.143 → ${f(s.res_0143)}, ½-bit → ${f(s.res_halfbit)}, 3σ → ${f(s.res_threesigma)}, 0.5 → ${f(s.res_05)}`;
 }
 
 // ---- half-map FSC analysis (port of emdb_predep.fsc.check_fsc and VA's FSCChecks) -----------
@@ -108,21 +109,21 @@ export function shapeMetrics(fsc, skip = 4, w = 5) {
   return { min: Math.min(...y), end: y[y.length - 1], peaks: countPeaks(smooth), largest_gradient: grad };
 }
 
-export function shapeWarnings(m, nyquistReached) {
+export function shapeWarnings(m, nyquistReached, bandLimited = false) {
   if (!m) return [];
   const out = [];
   const w = (check, message) => out.push({ level: "warning", check, message });
   if (m.min < -0.1) w("fsc/shape_min", `Unmasked FSC dips to ${m.min.toFixed(2)} (below −0.1): strongly negative correlation usually means one half map is inverted, shifted or filtered differently.`);
-  if (m.end > 0.1 && !nyquistReached) w("fsc/shape_end", `Unmasked FSC ends at ${m.end.toFixed(2)} at Nyquist (above 0.1): the half maps may not be independent, or share a mask or filter artefact.`);
+  if (m.end > 0.1 && !nyquistReached && !bandLimited) w("fsc/shape_end", `Unmasked FSC ends at ${m.end.toFixed(2)} at Nyquist (above 0.1): the half maps may not be independent, or share a mask or filter artefact.`);
   if (m.peaks > 2) w("fsc/shape_peaks", `Unmasked FSC has ${m.peaks} bumps after smoothing (more than 2): often a sharp mask edge, or over-sharpened or mismatched half maps.`);
   if (m.largest_gradient > 0.1) w("fsc/shape_gradient", `Unmasked FSC drops abruptly (mean slope ${m.largest_gradient.toFixed(2)} per shell over 5 shells, above 0.1): typical of a low-pass filter or hard resolution cut on the half maps. Small boxes (few shells) trip this more easily.`);
   return out;
 }
 
-/** RELION's correction (as emdb_predep.fsc.corrected_fsc): masked up to shell+2, then (m - r) / (1 - r). */
+/** RELION's correction (as emdb_predep.fsc.corrected_fsc): masked for shells < shell+2, then (m - r) / (1 - r). */
 export function correctedFsc(masked, random, shell) {
   return masked.map((m, k) => {
-    if (k + 1 <= shell + 2) return m;
+    if (k + 1 < shell + 2) return m;
     const r = random[k];
     return r < 1 ? (m - r) / (1 - r) : 0;
   });
@@ -147,46 +148,107 @@ export function maskWarnings(mm, randomAtRes, resMasked, resCorrected) {
   return out;
 }
 
+export const BAND_POWER_RATIO = 1e-8;
+
+/** Last 1-based shell with signal when all later shells have mean power below BAND_POWER_RATIO of the
+ * peak (hard low-pass filtered half maps); null if power reaches Nyquist. Same as band_limit_shell. */
+export function bandLimitShell(power) {
+  if (!power || power.length < 3) return null;
+  const max = Math.max(...power);
+  if (!(max > 0)) return null;
+  let last = -1;
+  power.forEach((p, k) => { if (p >= BAND_POWER_RATIO * max) last = k; });
+  last += 1;
+  return last < power.length ? last : null;
+}
+
+/** [first, last] 1-based shells of an early dip (first shell below t to the shell before the curve is
+ * back at t), or null without a dip. Same as emdb_predep.fsc.dip_band. */
+export function dipBand(fsc, t = 0.143) {
+  if (!hasDip(fsc, t)) return null;
+  const lo = fsc.findIndex((v) => v < t);
+  const back = lo + fsc.slice(lo).findIndex((v) => v >= t);
+  return [lo + 1, back];
+}
+
+/** Crossing / claimed-resolution warnings for the headline curve (same as the CLI's _curve_findings). */
+function curveWarnings(F, s, claimed, nyq, label, tolerance, band) {
+  const out = [];
+  const w = (check, message) => out.push({ level: "warning", check, message });
+  if (band) {
+    const edge = 1 / F[F.length - 1], dk = F[0];
+    if (s.res_0143 == null || 1 / s.res_0143 >= F[F.length - 1] - dk) {
+      const where = s.res_0143 == null ? "never drops below 0.143 before" : `crosses 0.143 at ${s.res_0143.toFixed(2)} Å, at`;
+      w("fsc/band_edge", `FSC (${label}) ${where} the band limit of the half maps (${edge.toFixed(2)} Å): the crossing reflects the low-pass filter, not the resolution (a mask spreads in-band signal past the filter edge, which phase randomisation cannot remove).`);
+      return out;
+    }
+  } else if (s.res_0143 == null) {
+    w("fsc/nyquist", `FSC never drops below 0.143 before Nyquist (${nyq.toFixed(2)} Å): the half maps may not be independent, or the map is over-binned.`);
+    return out;
+  }
+  if (claimed) {
+    const rel = Math.abs(s.res_0143 - claimed) / claimed;
+    if (rel > tolerance) w("fsc/claimed", `Claimed resolution ${claimed.toFixed(2)} Å differs from the half-map FSC = 0.143 estimate ${s.res_0143.toFixed(2)} Å by ${Math.round(100 * rel)}% (${label}).`);
+  }
+  return out;
+}
+
 /**
  * Findings for a computed half-map FSC, same rules as `emdb-predep check`.
- * res = {freq, spacing, curves: {unmasked, masked?, random?}, randShell?, mask?}; claimed in Å or null.
- * Returns {summary, label, nyquist, findings, curves} with curves.corrected when a mask was used.
+ * res = {freq, spacing, curves: {unmasked, masked?, random?, dipNull?}, randShell?, band?, dip?, mask?};
+ * claimed in Å or null. Crossings and shape checks stop at the band limit of filtered half maps; with
+ * an early dip, the dip shells of the masked curve are tested against the dip-band null.
+ * Returns {summary, label, nyquist, band, findings, curves} with curves.corrected (RELION) and
+ * curves.tested (headline: corrected, dip shells tested) when a mask was used.
  */
 export function halfmapFindings(res, claimed, tolerance = 0.1) {
-  const shell = res.freq.map((_, k) => k + 1);
+  const band = res.band ?? null, n = band || res.freq.length;
+  const F = res.freq.slice(0, n), shell = F.map((_, k) => k + 1);
   const nyq = 2 * Math.max(...res.spacing);
   const curves = { ...res.curves };
+  const out = [];
+  if (band) out.push({ level: "warning", check: "fsc/band_limited", message: `The half maps carry no signal beyond ${(1 / res.freq[band - 1]).toFixed(2)} Å (shell power falls by more than 10⁸): they were low-pass filtered. FSC values beyond that are round-off, so crossings and curve-shape checks stop there. EMDB expects unfiltered half maps; its Validation Analysis will still compute its flags on the round-off.` });
   let label = "unmasked", fsc = curves.unmasked;
   if (curves.masked) {
     curves.corrected = res.randShell ? correctedFsc(curves.masked, curves.random, res.randShell) : curves.masked.slice();
+    curves.tested = curves.corrected.slice();
     label = "masked, phase-randomisation corrected";
-    fsc = curves.corrected;
+    if (res.dip && curves.dipNull) {
+      const [lo, hi] = res.dip;
+      for (let i = lo - 1; i < hi; i++) { const m = curves.masked[i], nn = curves.dipNull[i]; curves.tested[i] = nn < 1 ? (m - nn) / (1 - nn) : 0; }
+      label += `; dip shells ${lo}-${hi} tested by randomising only them`;
+    }
+    fsc = curves.tested;
   }
-  const s = fscSummary(res.freq, fsc, shell);
-  const out = [];
-  if (!s) return { summary: null, label, nyquist: nyq, curves, findings: [{ level: "warning", check: "fsc/short", message: "Too few Fourier shells to analyse" }] };
+  const s = fscSummary(F, fsc.slice(0, n), shell);
+  if (!s) return { summary: null, label, nyquist: nyq, band, curves, findings: [{ level: "warning", check: "fsc/short", message: "Too few Fourier shells to analyse" }] };
   s.nyquist = nyq;
-  if (s.res_0143 == null) {
-    out.push({ level: "warning", check: "fsc/nyquist", message: `FSC never drops below 0.143 before Nyquist (${nyq.toFixed(2)} Å): the half maps may not be independent, or the map is over-binned.` });
-  } else if (claimed) {
-    const rel = Math.abs(s.res_0143 - claimed) / claimed;
-    if (rel > tolerance) out.push({ level: "warning", check: "fsc/claimed", message: `Claimed resolution ${claimed.toFixed(2)} Å differs from the half-map FSC = 0.143 estimate ${s.res_0143.toFixed(2)} Å by ${Math.round(100 * rel)}% (${label}).` });
-  }
+  s.band_limit = band ? 1 / res.freq[band - 1] : null;
+  out.push(...curveWarnings(F, s, claimed, nyq, label, tolerance, band));
   if (curves.masked) {
-    const resMasked = fscSummary(res.freq, curves.masked, shell)?.res_0143 ?? null;
+    const resMasked = fscSummary(F, curves.masked.slice(0, n), shell)?.res_0143 ?? null;
     let rAt = null;
     if (res.randShell && curves.random) {
       let i = res.freq.length - 1;
       if (s.res_0143 != null) { let best = Infinity; res.freq.forEach((f, k) => { const d = Math.abs(f - 1 / s.res_0143); if (d < best) { best = d; i = k; } }); }
-      rAt = i + 1 > res.randShell + 2 ? curves.random[i] : null;
+      rAt = i + 1 >= res.randShell + 2 ? curves.random[i] : null;
     }
     s.res_0143_masked_uncorrected = resMasked;
     out.push(...maskWarnings(res.mask, rAt, resMasked, s.res_0143));
+    const t = curves.tested.slice(0, n);
+    s.dip = hasDip(t);
+    s.dip_relion_curve = hasDip(curves.corrected.slice(0, n));
+    s.res_0143_last = lastCrossing(F, t);
+    if (res.dip && s.dip && !s.dip_relion_curve) {
+      const [lo, hi] = res.dip;
+      out.push({ level: "warning", check: "mask/dip_hidden", message: `The unmasked FSC dips below 0.143 at ${(1 / res.freq[lo - 1]).toFixed(1)}-${(1 / res.freq[hi - 1]).toFixed(1)} Å. The mask makes the dip disappear, but randomising only those shells shows the masked FSC there comes from stronger shells leaking through the mask: the dip is real and the mask only hides it.` });
+    }
   }
-  const u143 = fscSummary(res.freq, curves.unmasked, shell)?.res_0143 ?? null;
-  out.push(...shapeWarnings(shapeMetrics(curves.unmasked), u143 == null));
+  const uc = curves.unmasked.slice(0, n);
+  const u143 = fscSummary(F, uc, shell)?.res_0143 ?? null;
+  out.push(...shapeWarnings(shapeMetrics(uc), u143 == null, !!band));
   if (claimed && claimed < nyq) out.push({ level: "warning", check: "fsc/claimed_nyquist", message: `Claimed resolution ${claimed.toFixed(2)} Å is finer than Nyquist ${nyq.toFixed(2)} Å.` });
-  return { summary: s, label, nyquist: nyq, curves, findings: out };
+  return { summary: s, label, nyquist: nyq, band, curves, findings: out };
 }
 
 // ---- spherical mask radius search (same as emdb_predep.fsc) -------------------------------------
@@ -209,22 +271,22 @@ export function hasDip(fsc, t = 0.143) {
   return i >= 0 && Math.max(...fsc.slice(i)) > t + DIP_MARGIN;
 }
 
-const ROW_FLAGS = (c) => c.startsWith("mask/") || c === "fsc/claimed" || c === "fsc/nyquist";
+const ROW_FLAGS = (c) => c.startsWith("mask/") || c === "fsc/claimed" || c === "fsc/nyquist" || c === "fsc/band_edge";
 
 /**
- * Table rows for a mask radius search result (from maskSearch): per radius the corrected crossings,
- * first and last 0.143 crossing, dip, uncorrected 0.143 and flags (same as the CLI's table).
+ * Table rows for a mask radius search result (from maskSearch): per radius the headline (dip-tested,
+ * corrected) crossings, first and last 0.143 crossing, dip, uncorrected 0.143 and flags (same as the
+ * CLI's table). Crossings stop at the band limit of filtered half maps.
  */
 export function maskSearchRows(res, claimed) {
-  const shell = res.freq.map((_, k) => k + 1);
-  const unm = fscSummary(res.freq, res.curves.unmasked, shell);
-  const unmasked = { ...unm, res_0143_last: lastCrossing(res.freq, res.curves.unmasked), dip: hasDip(res.curves.unmasked) };
+  const n = res.band || res.freq.length;
+  const F = res.freq.slice(0, n), shell = F.map((_, k) => k + 1), uc = res.curves.unmasked.slice(0, n);
+  const unmasked = { ...fscSummary(F, uc, shell), res_0143_last: lastCrossing(F, uc), dip: hasDip(uc) };
   const rows = res.rows.map((row) => {
-    const r = halfmapFindings({ freq: res.freq, spacing: res.spacing, randShell: res.randShell, mask: row.mask,
+    const r = halfmapFindings({ freq: res.freq, spacing: res.spacing, randShell: res.randShell, band: res.band, dip: res.dip, mask: row.mask,
       curves: { unmasked: res.curves.unmasked, ...row.curves } }, claimed);
-    const c = r.curves.corrected;
     return { radius: row.radius, ...r.summary, res_0143_uncorrected: r.summary?.res_0143_masked_uncorrected ?? null,
-      res_0143_last: lastCrossing(res.freq, c), dip: hasDip(c), mask: row.mask, corrected: c,
+      mask: row.mask, corrected: r.curves.corrected, tested: r.curves.tested,
       flags: r.findings.map((x) => x.check).filter(ROW_FLAGS).sort() };
   });
   return { unmasked, rows };

@@ -1,6 +1,6 @@
 // Background worker: half-map FSC from local files. Nothing is sent anywhere; the files are
 // read from disk with File.slice and the results are posted back to the page.
-import { halfmapFsc, maskSearch } from "./fsccompute.js?v=bf1248b1b9";
+import { halfmapFsc, maskSearch } from "./fsccompute.js?v=c1841b9de9";
 
 self.onmessage = async ({ data }) => {
   const post = (m) => self.postMessage(m);

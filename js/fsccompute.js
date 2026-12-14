@@ -5,6 +5,7 @@
 // Memory: both half maps are packed into ONE complex volume (half1 real, half2 imaginary), so
 // one 3D FFT gives both transforms: F1(k) = (Z(k) + conj Z(-k)) / 2, F2(k) = (Z(k) - conj Z(-k)) / 2i.
 // That is 8 bytes per voxel, plus one map's raw data (≤ 4 bytes per voxel) while reading.
+import { bandLimitShell, dipBand } from "./fsc.js?v=c1841b9de9";
 
 export const BYTES_PER_VOXEL = 12;
 
@@ -178,7 +179,7 @@ export function fscPacked(re, im, nx, ny, nz, spacing, onProgress) {
   const boxLen = Math.min(nz * sz, ny * sy, nx * sx), dk = 1 / boxLen;
   const nyquist = 1 / (2 * Math.max(sx, sy, sz));
   const nshell = Math.floor(nyquist / dk);
-  const num = new Float64Array(nshell + 1), d1 = new Float64Array(nshell + 1), d2 = new Float64Array(nshell + 1);
+  const num = new Float64Array(nshell + 1), d1 = new Float64Array(nshell + 1), d2 = new Float64Array(nshell + 1), cnt = new Float64Array(nshell + 1);
   const hx = Math.floor(nx / 2);                                      // rfft half-space: kx index 0..nx/2
   const vz = 1 / (nz * sz), vy = 1 / (ny * sy), vx = 1 / (nx * sx);
   for (let z = 0; z < nz; z++) {
@@ -197,16 +198,18 @@ export function fscPacked(re, im, nx, ny, nz, spacing, onProgress) {
         num[sh] += ar * br + ai * bi;
         d1[sh] += ar * ar + ai * ai;
         d2[sh] += br * br + bi * bi;
+        cnt[sh] += 1;
       }
     }
   }
-  const freq = [], fsc = [];
+  const freq = [], fsc = [], power = [];
   for (let s = 1; s <= nshell; s++) {
     freq.push(s * dk);
     const d = Math.sqrt(d1[s] * d2[s]);
     fsc.push(d > 0 && Number.isFinite(num[s] / d) ? num[s] / d : 0);
+    power.push(cnt[s] > 0 ? (d1[s] + d2[s]) / 2 / cnt[s] : 0);   // mean power per voxel (band-limit detection)
   }
-  return { freq, fsc };
+  return { freq, fsc, power };
 }
 
 /** Header checks shared by the page (before starting) and the worker. Returns an error string or null. */
@@ -230,12 +233,13 @@ export function hash32(x) {
 
 /**
  * In place, on a packed transform Z = F1 + i F2 (as left by fscPacked): replace the phases of F1
- * and F2 by random ones in shells > `shell`, keeping amplitudes and Hermitian symmetry, so the
- * inverse transform gives real randomised half maps (half 1 in re, half 2 in im).
- * Random phase of voxel k: 2*pi*u(canon*2 + seed), canon = min(index of k, index of -k),
- * negated for the non-canonical member; 0 or pi when k = -k. Same rule as the CLI.
+ * and F2 by random ones in the voxels `select(r2, shell)` picks (r2 = radius in shell units squared,
+ * shell = rounded FSC shell), keeping amplitudes and Hermitian symmetry, so the inverse transform
+ * gives real randomised half maps (half 1 in re, half 2 in im).
+ * Random phase of voxel k: 2*pi*u(canon*4 + seed), canon = min(index of k, index of -k), negated
+ * for the non-canonical member; 0 or pi when k = -k. Same rule as the CLI (random_phases).
  */
-export function randomizePacked(re, im, nx, ny, nz, spacing, shell) {
+export function randomizePacked(re, im, nx, ny, nz, spacing, select, seeds = [1, 2]) {
   const [sx, sy, sz] = spacing;
   const dk = 1 / Math.min(nz * sz, ny * sy, nx * sx);
   const vz = 1 / (nz * sz), vy = 1 / (ny * sy), vx = 1 / (nx * sx);
@@ -248,12 +252,13 @@ export function randomizePacked(re, im, nx, ny, nz, spacing, shell) {
         const p = (z * ny + y) * nx + x, q = (zm * ny + ym) * nx + ((nx - x) % nx);
         if (q < p) continue;                                       // each pair once, from its canonical member
         const kx = freqIndex(x, nx) * vx;
-        if (Math.floor(Math.sqrt(kz * kz + ky * ky + kx * kx) / dk + 0.5) <= shell) continue;
+        const k2 = kz * kz + ky * ky + kx * kx;
+        if (!select(k2 / (dk * dk), Math.floor(Math.sqrt(k2) / dk + 0.5))) continue;
         const zr = re[p], zi = im[p], cr = re[q], ci = -im[q];    // Z(p), conj Z(q)
         const ar = (zr + cr) / 2, ai = (zi + ci) / 2;              // F1(p)
         const br = (zi - ci) / 2, bi = -(zr - cr) / 2;             // F2(p)
         const amA = Math.hypot(ar, ai), amB = Math.hypot(br, bi);
-        const u1 = hash32(p * 2 + 1) / 4294967296, u2 = hash32(p * 2 + 2) / 4294967296;
+        const u1 = hash32(p * 4 + seeds[0]) / 4294967296, u2 = hash32(p * 4 + seeds[1]) / 4294967296;
         let pa, pb;
         if (p === q) { pa = u1 < 0.5 ? Math.PI : 0; pb = u2 < 0.5 ? Math.PI : 0; } else { pa = TWO_PI * u1; pb = TWO_PI * u2; }
         const Ar = amA * Math.cos(pa), Ai = amA * Math.sin(pa), Br = amB * Math.cos(pb), Bi = amB * Math.sin(pb);
@@ -263,6 +268,12 @@ export function randomizePacked(re, im, nx, ny, nz, spacing, shell) {
     }
   }
 }
+
+const R2_TOL = 1e-6;
+/** RELION's rule: randomise every voxel with (radius in shells)^2 >= shell^2 (randomizePhasesBeyond). */
+export const beyondShell = (shell) => (r2) => r2 >= shell * shell - R2_TOL;
+/** Only the FSC shells lo..hi (rounded binning, as fscPacked). */
+export const inShells = (lo, hi) => (r2, sh) => sh >= lo && sh <= hi;
 
 /** In-place inverse 3D FFT (normalised), via conj(FFT(conj z)) / n. */
 export function ifft3d(re, im, nx, ny, nz, onProgress) {
@@ -307,14 +318,31 @@ export function maskMetrics(m, h1, h2, nx, ny, nz, voxel) {
 
 const RANDOMIZE_FSC_AT = 0.8;
 
+/** Unmasked-curve decisions shared by both computations (same as the CLI's _Prepared). */
+function plan(u) {
+  const band = bandLimitShell(u.power);
+  const n = band || u.fsc.length;
+  const cut = u.fsc.slice(0, n);
+  const below = cut.findIndex((v) => v < RANDOMIZE_FSC_AT);
+  return { band, randShell: below >= 0 ? below + 1 : null, dip: dipBand(cut) };
+}
+
+/** Randomise the packed transform `re, im` (both halves), inverse-transform: two real randomised maps. */
+function randomised(re, im, nx, ny, nz, spacing, select, seeds, stage) {
+  randomizePacked(re, im, nx, ny, nz, spacing, select, seeds);
+  ifft3d(re, im, nx, ny, nz, stage);
+}
+
 /**
  * Half-map FSC of two map Files (and an optional mask File). Without a mask: unmasked FSC.
  * With a mask, as `emdb-predep check` / RELION:
- *   1. unmasked FSC (both halves packed in one complex FFT), and mask checks on the raw maps
- *   2. phases randomised beyond the shell where the unmasked FSC drops below 0.8, inverse FFT,
- *      mask applied, FSC of the randomised masked maps
- *   3. masked FSC
- * The corrected curve is computed from 2 and 3 in js/fsc.js (halfmapFindings).
+ *   1. unmasked FSC (both halves packed in one complex FFT), band limit, mask checks
+ *   2. phases randomised at radius >= the shell where the unmasked FSC drops below 0.8 (RELION's
+ *      rule), inverse FFT, mask applied, FSC of the randomised masked maps
+ *   3. if the unmasked FSC dips early and recovers: phases randomised in the dip shells only,
+ *      masked, FSC (the dip-band null)
+ *   4. masked FSC
+ * The corrected and dip-tested curves are computed in js/fsc.js (halfmapFindings).
  * post receives {type: "progress", stage, value} and {type: "note", text} messages.
  */
 export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
@@ -328,49 +356,54 @@ export async function halfmapFsc({ half1, half2, mask }, post = () => {}) {
     if (hm.nx === nx && hm.ny === ny && hm.nz === nz) { m = new Float32Array(n); await readMapInto(mask, hm, m); }
     else post({ type: "note", text: `Mask ${mask.name} has a different box (${hm.nx}×${hm.ny}×${hm.nz}); computing the unmasked FSC only` });
   }
-  const steps = m ? 3 : 1;
-  let step = 0;
-  const stage = (s, frac) => post({ type: "progress", stage: s, value: (step + frac) / steps });
-  const result = { nx, ny, nz, spacing, curves: {}, randShell: null, mask: null };
+  let steps = m ? 3 : 1, step = 0;
+  const stage = (s, frac) => post({ type: "progress", stage: s, value: Math.min(1, (step + frac) / steps) });
+  const result = { nx, ny, nz, spacing, curves: {}, randShell: null, band: null, dip: null, mask: null };
 
+  const re = new Float32Array(n), im = new Float32Array(n);
+  const readBoth = async (mul, what) => {
+    stage(`reading ${half1.name}${what}`, 0);
+    if (await readMapInto(half1, h1, re, mul)) throw new Error(`${half1.name} contains NaN values`);
+    stage(`reading ${half2.name}${what}`, 0.05);
+    if (await readMapInto(half2, h2, im, mul)) throw new Error(`${half2.name} contains NaN values`);
+  };
   // 1. unmasked
-  let re = new Float32Array(n), im = new Float32Array(n);
-  stage(`reading ${half1.name}`, 0);
-  if (await readMapInto(half1, h1, re)) throw new Error(`${half1.name} contains NaN values`);
-  stage(`reading ${half2.name}`, 0.05);
-  if (await readMapInto(half2, h2, im)) throw new Error(`${half2.name} contains NaN values`);
+  await readBoth(null, "");
   if (m) { stage("checking the mask", 0.08); result.mask = maskMetrics(m, re, im, nx, ny, nz, Math.max(...spacing)); }
   const u = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.9 * f));
   result.freq = u.freq;
   result.curves.unmasked = u.fsc;
+  result.power = u.power;
+  Object.assign(result, plan(u));
+  if (!m) return result;
+  if (result.dip) steps = 4;
 
-  if (m) {
-    // 2. phase-randomised, masked
-    step = 1;
-    const below = u.fsc.findIndex((v) => v < RANDOMIZE_FSC_AT);
-    if (below >= 0) {
-      const shell = below + 1;
-      result.randShell = shell;
-      stage("randomising phases", 0);
-      randomizePacked(re, im, nx, ny, nz, spacing, shell);
-      ifft3d(re, im, nx, ny, nz, (f) => stage("inverse transform (randomised maps)", 0.05 + 0.4 * f));
-      for (let k = 0; k < n; k++) { re[k] *= m[k]; im[k] *= m[k]; }
-      result.curves.random = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (randomised, masked)", 0.45 + 0.55 * f)).fsc;
-    }
-    // 3. masked
-    step = 2;
-    stage(`reading ${half1.name} (masked)`, 0);
-    await readMapInto(half1, h1, re, m);
-    stage(`reading ${half2.name} (masked)`, 0.05);
-    await readMapInto(half2, h2, im, m);
-    result.curves.masked = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (masked)", 0.1 + 0.9 * f)).fsc;
+  // 2. phase-randomised (RELION's rule), masked; re/im still hold the unmasked transform
+  step = 1;
+  if (result.randShell) {
+    randomised(re, im, nx, ny, nz, spacing, beyondShell(result.randShell), [1, 2], (f) => stage("inverse transform (randomised maps)", 0.05 + 0.4 * f));
+    for (let k = 0; k < n; k++) { re[k] *= m[k]; im[k] *= m[k]; }
+    result.curves.random = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (randomised, masked)", 0.45 + 0.55 * f)).fsc;
   }
+  // 3. dip-band null
+  if (result.dip) {
+    step = 2;
+    await readBoth(null, " (dip test)");
+    fft3d(re, im, nx, ny, nz, (f) => stage("Fourier transform (dip test)", 0.1 + 0.3 * f));
+    randomised(re, im, nx, ny, nz, spacing, inShells(...result.dip), [3, 4], (f) => stage("inverse transform (dip test)", 0.4 + 0.3 * f));
+    for (let k = 0; k < n; k++) { re[k] *= m[k]; im[k] *= m[k]; }
+    result.curves.dipNull = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (dip test, masked)", 0.7 + 0.3 * f)).fsc;
+  }
+  // 4. masked
+  step = steps - 1;
+  await readBoth(m, " (masked)");
+  result.curves.masked = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (masked)", 0.1 + 0.9 * f)).fsc;
   return result;
 }
 
 // ---- spherical mask radius search (same as emdb_predep.fsc.mask_radius_search) --------------
 
-export const SEARCH_BYTES_PER_VOXEL = 28;   // half maps, randomised half maps, work pair, mask: 7 float32 volumes
+export const SEARCH_BYTES_PER_VOXEL = 36;   // half maps, randomised + dip-test half maps, work pair, mask: 9 float32 volumes
 
 /** Centre voxel [z, y, x] as RELION takes it: n // 2. */
 export const boxCenter = (nx, ny, nz) => [Math.floor(nz / 2), Math.floor(ny / 2), Math.floor(nx / 2)];
@@ -417,9 +450,10 @@ export function defaultRadii(nx, ny, nz, spacing, edge, n = 8) {
 }
 
 /**
- * Corrected masked FSC for soft spherical masks of growing radius. The phase-randomised half maps
- * are made once (from the unmasked FSC) and reused for every radius, as the CLI does.
- * opts: {radii (Å, or null for defaultRadii), edge (Å, default 6), center: "box" | "density" | [z, y, x]}.
+ * Corrected masked FSC for soft spherical masks of growing radius. The randomised half maps (RELION's
+ * rule, and the dip-band null when the unmasked FSC dips) are made once and reused for every radius,
+ * as the CLI does. opts: {radii (Å, or null for defaultRadii), edge (Å, default 6),
+ * center: "box" | "density" | [z, y, x]}.
  */
 export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
   const h1 = await readHeader(half1), h2 = await readHeader(half2);
@@ -439,28 +473,29 @@ export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
   if (await readMapInto(half2, h2, b)) throw new Error(`${half2.name} contains NaN values`);
   const center = Array.isArray(opts.center) ? opts.center : opts.center === "density" ? densityCenter(a, b, nx, ny, nz) : boxCenter(nx, ny, nz);
   let ra = Float32Array.from(a), rb = Float32Array.from(b);
-  const u = fscPacked(ra, rb, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.4 * f));
-  const below = u.fsc.findIndex((v) => v < RANDOMIZE_FSC_AT);
-  const randShell = below >= 0 ? below + 1 : null;
-  if (randShell) {
-    stage("randomising phases", 0.5);
-    randomizePacked(ra, rb, nx, ny, nz, spacing, randShell);
-    ifft3d(ra, rb, nx, ny, nz, (f) => stage("inverse transform (randomised maps)", 0.55 + 0.45 * f));
-  } else ra = rb = null;
+  const u = fscPacked(ra, rb, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.3 * f));
+  const { band, randShell, dip } = plan(u);
+  let na = null, nb = null;
+  if (dip) {   // the dip-band null needs the unmasked transform too: copy it before randomising
+    na = Float32Array.from(ra); nb = Float32Array.from(rb);
+    randomised(na, nb, nx, ny, nz, spacing, inShells(...dip), [3, 4], (f) => stage("inverse transform (dip test)", 0.4 + 0.3 * f));
+  }
+  if (randShell) randomised(ra, rb, nx, ny, nz, spacing, beyondShell(randShell), [1, 2], (f) => stage("inverse transform (randomised maps)", 0.7 + 0.3 * f));
+  else ra = rb = null;
 
   const wr = new Float32Array(n), wi = new Float32Array(n), m = new Float32Array(n);
+  const pass = (x, y, what, f0, f1) => {
+    for (let k = 0; k < n; k++) { wr[k] = x[k] * m[k]; wi[k] = y[k] * m[k]; }
+    return fscPacked(wr, wi, nx, ny, nz, spacing, (f) => stage(what, f0 + (f1 - f0) * f)).fsc;
+  };
   const rows = [];
   for (const radius of radii) {
     step++;
     sphericalMask(m, nx, ny, nz, spacing, radius, edge, center);
-    for (let k = 0; k < n; k++) { wr[k] = a[k] * m[k]; wi[k] = b[k] * m[k]; }
-    const masked = fscPacked(wr, wi, nx, ny, nz, spacing, (f) => stage(`radius ${radius} Å: masked FSC`, 0.5 * f)).fsc;
-    let random = null;
-    if (ra) {
-      for (let k = 0; k < n; k++) { wr[k] = ra[k] * m[k]; wi[k] = rb[k] * m[k]; }
-      random = fscPacked(wr, wi, nx, ny, nz, spacing, (f) => stage(`radius ${radius} Å: phase-randomised masked FSC`, 0.5 + 0.5 * f)).fsc;
-    }
-    rows.push({ radius, curves: random ? { masked, random } : { masked }, mask: maskMetrics(m, a, b, nx, ny, nz, Math.max(...spacing)) });
+    const curves = { masked: pass(a, b, `radius ${radius} Å: masked FSC`, 0, 0.34) };
+    if (ra) curves.random = pass(ra, rb, `radius ${radius} Å: phase-randomised masked FSC`, 0.34, 0.67);
+    if (na) curves.dipNull = pass(na, nb, `radius ${radius} Å: dip test`, 0.67, 1);
+    rows.push({ radius, curves, mask: maskMetrics(m, a, b, nx, ny, nz, Math.max(...spacing)) });
   }
-  return { nx, ny, nz, spacing, freq: u.freq, edge, center, randShell, curves: { unmasked: u.fsc }, rows };
+  return { nx, ny, nz, spacing, freq: u.freq, power: u.power, edge, center, randShell, band, dip, curves: { unmasked: u.fsc }, rows };
 }
