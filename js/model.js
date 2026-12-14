@@ -162,3 +162,25 @@ function fileName(entry) {
 function clean(o) {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => !isEmpty(v)));
 }
+
+// ---- draft files ---------------------------------------------------------------------------------
+// A draft file is the whole form as it stands: every value, including predictions and assumed defaults
+// not yet confirmed, where each value came from, rejected predictions, software rows and map header
+// facts. It is for carrying on later or elsewhere; deposition.json (toSpec) is for the CLI and OneDep.
+export const DRAFT_FORMAT = "emdb-predep-draft/1";
+
+export function toDraftFile(state) {
+  return { format: DRAFT_FORMAT, saved: new Date().toISOString(),
+    note: "Work in progress from EMDB deposition prep. Open it with Import or by dropping it on the form.",
+    state: structuredClone(state) };
+}
+
+/** The state saved in a draft file, checked against this version of the form; throws if it can't be used. */
+export function fromDraftFile(doc, data) {
+  if (doc?.format !== DRAFT_FORMAT) throw new Error(`not a draft file (format ${doc?.format ?? "missing"})`);
+  const s = doc.state;
+  if (!s || typeof s.values !== "object" || !data.sections.cases[s.case]) throw new Error(`draft has an unknown case "${s?.case}"`);
+  const base = newState(data, s.case);
+  return { ...base, ...structuredClone(s), values: { ...s.values }, provenance: { ...(s.provenance || {}) },
+    software: [...(s.software || [])], headers: { ...(s.headers || {}) } };
+}

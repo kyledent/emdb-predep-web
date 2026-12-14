@@ -69,6 +69,12 @@ export function helpContent(h) {
       "If your value isn't listed, type it and choose \"Use …\": custom values are allowed. A value outside OneDep's list gets a warning, ",
       "because the wwPDB annotators will check it."),
 
+    h("h4", { id: "help-save" }, "Saving partial progress"),
+    h("p", {}, "The form saves itself in this browser as you go. Drafts → Save current draft keeps named copies here. ",
+      "To keep a backup, move to another computer or hand the work to a colleague, use Drafts → Save draft to file (Ctrl/Cmd+S). ",
+      "The .draft.json reopens exactly as saved, unconfirmed values included: drop it on the form or use Import…. ",
+      "Maps are not stored in it; pick them again to re-check them. Opening a file keeps the form it replaces under Drafts."),
+
     h("h4", { id: "help-privacy" }, "What leaves your computer"),
     h("p", {}, "Nothing, until you upload to OneDep yourself. This page reads files locally; drafts are stored in this browser. ",
       "The only network calls are optional NCBI Taxonomy lookups of organism names or ids (switch: NCBI lookups)."),

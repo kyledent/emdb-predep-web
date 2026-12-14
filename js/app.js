@@ -1,4 +1,4 @@
-import { applyDefaults, caseFields, fieldActive, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toSpec } from "./model.js";
+import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js";
 import * as tax from "./taxonomy.js";
 import { checkField, fmtVoxel, gridIssues } from "./validate.js";
 import { harvestFile, readMrcHeader } from "./harvest.js";
@@ -64,6 +64,9 @@ async function boot() {
   $("#draft-name").addEventListener("input", (e) => { state.name = e.target.value; save(); });
   $("#btn-review").addEventListener("click", openReview);
   $("#btn-drafts").addEventListener("click", openDrafts);
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveDraftFile(); }
+  });
   $("#btn-profiles").addEventListener("click", openProfiles);
   $("#btn-help").addEventListener("click", () => openHelp());
   $("#btn-import").addEventListener("click", () => $("#import-input").click());
@@ -566,13 +569,35 @@ function importJson(doc, name) {
     log(`${name}: imported ${incoming.length} profile(s): ${incoming.map((p) => p.scope).join(", ")}`);
     return;
   }
+  if (doc.format === DRAFT_FORMAT) {
+    const next = fromDraftFile(doc, data);
+    const kept = keepCurrent();
+    state = next; save(); render();
+    log(`${name}: draft opened as it was saved (${new Date(doc.saved).toLocaleString()})` + (kept ? `; the previous form is under Drafts as "${kept}"` : ""));
+    return;
+  }
   if (doc.format === SPEC_FORMAT || doc.em || doc.files) {
+    const kept = keepCurrent();
     state = fromSpec(doc, data); save(); render();
-    log(`${name}: loaded as the current deposition`);
+    log(`${name}: loaded as the current deposition` + (kept ? `; the previous form is under Drafts as "${kept}"` : ""));
     return;
   }
   log(`${name}: not a deposition spec or profile file`);
 }
+
+/** Before a file replaces the form: keep what was there under Drafts, if anything was typed. Returns its name. */
+function keepCurrent() {
+  const touched = Object.entries(state.provenance).some(([, p]) => p && !["default", "case", "predicted", "rejected"].includes(p.source))
+    || state.software.length;
+  if (!touched) return null;
+  const drafts = load(KEY.drafts, {});
+  const name = `${state.name || "Untitled"} (before import ${new Date().toLocaleString()})`;
+  drafts[name] = structuredClone(state); store(KEY.drafts, drafts);
+  return name;
+}
+
+const draftFileName = () => `${(state.name || "deposition").replace(/[^\w.-]+/g, "_")}.draft.json`;
+const saveDraftFile = () => download(draftFileName(), JSON.stringify(toDraftFile(state), null, 1));
 
 // ---- dialogs ------------------------------------------------------------------------------
 function dialog(title, ...body) {
@@ -652,7 +677,12 @@ function openDrafts() {
         state.name = name; drafts[name] = structuredClone(state); store(KEY.drafts, drafts); save(); render(); openDrafts();
       } }, "Save current draft"),
       h("button", { type: "button", onclick: () => { if (confirm("Start a new, empty deposition? Unsaved changes to the current one are lost.")) { state = newState(data, state.case); save(); render(); $("#dialog").close(); } } }, "New deposition"),
-      h("button", { type: "button", onclick: () => download(`${(state.name || "deposition").replace(/[^\w.-]+/g, "_")}.json`, JSON.stringify(toSpec(state, data), null, 2)) }, "Export current as JSON")),
+      h("button", { type: "button", title: "The whole form as it stands, unconfirmed values included. Open it again with Import or by dropping it on the form.",
+        onclick: saveDraftFile }, "Save draft to file")),
+    h("p", { class: "help" }, "Drafts here stay in this browser. To keep a copy or carry on on another computer, ",
+      h("b", {}, "Save draft to file"), " (", h("code", {}, ".draft.json"), "): it reopens exactly as saved. ",
+      "Maps are not stored in it, only their names and header facts; re-pick them to check them again. ",
+      "For the CLI or OneDep, use Review & export instead."),
     Object.keys(drafts).length ? list : h("p", { class: "help" }, "No saved drafts yet."));
 }
 

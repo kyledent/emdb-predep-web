@@ -63,8 +63,19 @@ organisms (see below).
     `emdb-predep metadata to-cif --model`.
   - **Crib sheet**: page-by-page values with copy buttons for the OneDep web
     pages. You can also print it.
-- **Drafts** autosave in the browser (localStorage). Use *Drafts → Export* to
-  move a draft to another machine.
+- **Saving progress.**
+  - The form autosaves in the browser (localStorage) as you type.
+  - *Drafts → Save current draft* keeps named snapshots in the same browser.
+  - *Drafts → Save draft to file* (or Ctrl/Cmd+S) writes a `.draft.json`
+    (`emdb-predep-draft/1`): the whole form, with unconfirmed predictions and
+    defaults, where each value came from, rejected predictions, software and
+    map header facts. Import it or drop it on the form, on any computer, and it
+    reopens exactly as saved. Use it for backups and to hand work to a
+    colleague. Maps are not stored, only their names and header facts.
+  - Opening a draft or spec file never discards the current form: if anything
+    was entered, it is kept under Drafts as "… (before import …)".
+  - `deposition.json` (Review & export) is different: confirmed values only,
+    for the CLI and OneDep.
 
 "Required" marks fields OneDep usually asks for. It is not an official rule set.
 
