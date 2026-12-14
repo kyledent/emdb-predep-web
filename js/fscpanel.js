@@ -1,7 +1,7 @@
 // "Compute FSC here" panel under the half-map field. The half maps are read from disk by a
 // background worker (js/fscworker.js) in this browser; nothing is uploaded.
-import { BYTES_PER_VOXEL } from "./fsccompute.js?v=77bdccce4b";
-import { describeFsc, halfBit, halfmapFindings } from "./fsc.js?v=77bdccce4b";
+import { BYTES_PER_VOXEL } from "./fsccompute.js?v=e4ee047b4f";
+import { describeFsc, halfBit, halfmapFindings } from "./fsc.js?v=e4ee047b4f";
 
 export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels, ~320 MB: fine, but takes a while
 export const MAX_VOXELS = 420 ** 3;    // ~74 M voxels, ~900 MB: beyond this browsers tend to run out of memory
@@ -53,6 +53,8 @@ export function renderFscPanel(ctx) {
     box.append(h("div", {}, h("progress", { id: "fsc-progress", max: 1, value: run.value }), " ",
       h("span", { id: "fsc-stage" }, run.stage), " ",
       h("button", { class: "small", type: "button", onclick: () => { run.worker.terminate(); run = null; ctx.render(); } }, "Cancel")));
+  } else if (halves.length === 2 && pairProblem(halves, state)) {
+    box.append(h("div", { class: "msg warning" }, pairProblem(halves, state)));
   } else if (halves.length === 2) {
     const voxels = hd?.dims ? hd.dims.reduce((a, b) => a * b, 1) : null;
     const need = voxels ? voxels * BYTES_PER_VOXEL + (maskFile ? voxels * 4 : 0) : null;
@@ -69,9 +71,13 @@ export function renderFscPanel(ctx) {
         h("div", { class: "msg info" }, "Read from disk and computed in this browser; nothing is uploaded.",
           need ? ` Needs about ${mb(need)} of memory${voxels > WARN_VOXELS ? " and may take a few minutes" : ""}.` : ""));
     }
+  } else if (halves.length > 2) {
+    box.append(h("div", { class: "msg warning" }, `${halves.length} files are chosen as half maps: choose exactly two to compute their FSC.`));
+  } else if (halves.length === 1) {
+    box.append(h("div", { class: "msg info" }, `1 of 2 half maps chosen (${halves[0].name}). Choose the other one to compute their FSC here.`));
   } else if (!saved) {
-    box.append(h("div", { class: "msg info" }, hd ? "Pick the half maps again to compute their FSC here (maps can't be kept between visits)."
-      : "Pick both half maps to compute their FSC here, in this browser (nothing is uploaded)."));
+    box.append(h("div", { class: "msg info" }, hd ? "Choose the half maps again to compute their FSC here (the page keeps their names, not the files, between visits)."
+      : "Choose both half maps to compute their FSC here, in this browser (nothing is uploaded)."));
   }
 
   if (saved) {
@@ -89,9 +95,20 @@ export function renderFscPanel(ctx) {
   return box;
 }
 
+/** Problems visible before any work: the same file twice, or headers that don't match. */
+function pairProblem([a, b], state) {
+  if (a.name === b.name && a.size === b.size && a.lastModified === b.lastModified) return `The same file was chosen twice (${a.name}): choose the two different half maps.`;
+  const hs = state.headers["files.half_maps"] || [];
+  const [x, y] = [a, b].map((f) => hs.find((hd) => hd.name === f.name));
+  if (x?.error || y?.error) return `Can't read ${x?.error ? a.name : b.name} as a map: ${(x?.error || y?.error)}`;
+  if (x?.dims && y?.dims && x.dims.join() !== y.dims.join()) return `The half maps have different boxes (${x.dims.join("×")} vs ${y.dims.join("×")}); they must come from the same refinement.`;
+  if (x?.voxel && y?.voxel && x.voxel.some((v, k) => Math.abs(v - y.voxel[k]) > 1e-4 * v)) return "The half maps have different voxel sizes; they must come from the same refinement.";
+  return null;
+}
+
 function start(ctx, [half1, half2], mask) {
   const { state } = ctx;
-  const worker = new Worker(new URL("./fscworker.js?v=77bdccce4b", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./fscworker.js?v=e4ee047b4f", import.meta.url), { type: "module" });
   run = { worker, stage: "starting", value: 0 };
   const notes = [];
   worker.onmessage = ({ data: m }) => {

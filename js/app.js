@@ -1,13 +1,13 @@
-import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=77bdccce4b";
-import * as tax from "./taxonomy.js?v=77bdccce4b";
-import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=77bdccce4b";
-import { harvestFile, readMrcHeader } from "./harvest.js?v=77bdccce4b";
-import { describeFsc, summariseFscXml } from "./fsc.js?v=77bdccce4b";
-import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=77bdccce4b";
-import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=77bdccce4b";
-import { helpContent } from "./help.js?v=77bdccce4b";
-import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=77bdccce4b";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=77bdccce4b";
+import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=e4ee047b4f";
+import * as tax from "./taxonomy.js?v=e4ee047b4f";
+import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=e4ee047b4f";
+import { harvestFile, readMrcHeader } from "./harvest.js?v=e4ee047b4f";
+import { describeFsc, summariseFscXml } from "./fsc.js?v=e4ee047b4f";
+import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=e4ee047b4f";
+import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=e4ee047b4f";
+import { helpContent } from "./help.js?v=e4ee047b4f";
+import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=e4ee047b4f";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=e4ee047b4f";
 
 const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
@@ -352,10 +352,16 @@ function renderFileField(f) {
       (hd.mode !== 2 ? " (mode 2 / float32 recommended)" : "") + (hd.axis.join() !== "1,2,3" ? `, axis order ${hd.axis}` : "") + (hd.ok ? "" : " — header looks invalid"));
   }));
   showFacts();
-  const input = h("input", { type: "file", multiple: multiple || null, accept: f.accept || (isMap ? ".mrc,.map,.ccp4,.gz" : null),
+  // The native file box is hidden: the page redraws after each pick, which would reset its
+  // "N files" text to "No file chosen" even though the files were taken. The chosen names are
+  // listed below the button instead.
+  const input = h("input", { type: "file", hidden: true, multiple: multiple || null, accept: f.accept || (isMap ? ".mrc,.map,.ccp4,.gz" : null),
     onchange: async (e) => {
-      const files = [...e.target.files];
+      let files = [...e.target.files];
       if (!files.length) return;
+      // Half maps chosen one at a time: the second pick completes the pair instead of replacing it.
+      const prev = picked[f.item] || [];
+      if (f.item === "files.half_maps" && files.length === 1 && prev.length === 1 && names.length === 1 && names[0] === prev[0].name) files = [prev[0], files[0]];
       rememberPaths(state, files);
       picked[f.item] = files;
       if (f.item === "files.half_maps" || f.item === "files.masks") clearHalfmapFsc(state);
@@ -373,6 +379,9 @@ function renderFileField(f) {
   return h("div", { class: "field", "data-item": f.item },
     h("label", {}, f.label, isRequired(f, state.case, state.values) ? h("span", { class: "req" }, "*") : null),
     input,
+    h("div", { class: "row" }, h("button", { type: "button", class: "small", onclick: () => input.click() },
+      f.item === "files.half_maps" && names.length === 1 && (picked[f.item] || []).length === 1 ? "Add the other half map…"
+        : names.length ? (multiple ? "Choose other files…" : "Choose another file…") : (multiple ? "Choose files…" : "Choose file…"))),
     names.length ? h("div", { class: "row" }, h("button", { class: "link small", type: "button", onclick: () => {
       delete state.headers[f.item]; delete picked[f.item];
       if (state.headers.fsc?.source === names[0]) delete state.headers.fsc;

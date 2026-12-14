@@ -151,3 +151,4 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .key::before { content: "▬ "; }
 .fsc-panel .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .fsc-panel .row label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: normal; }
+.fsc-panel input[type=checkbox] { width: auto; padding: 0; margin: 0; display: inline-block; }
