@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="app-version" content="64427954c4">
+  <meta name="app-version" content="0bb0695fab">
   <title>EMDB deposition prep</title>
-  <link rel="stylesheet" href="css/style.css?v=64427954c4">
+  <link rel="stylesheet" href="css/style.css?v=0bb0695fab">
 </head>
 <body>
   <header class="topbar">
@@ -17,7 +17,7 @@
       <label>Case
         <select id="case-select"></select>
       </label>
-      <label>Draft
+      <label id="draft-label">Draft
         <input id="draft-name" placeholder="name this deposition">
       </label>
       <label id="predict-label" title="Predict values from EMDB entries like yours. Predicted values are marked and are left out of the export until you confirm them.">Prediction
@@ -41,6 +41,7 @@
   <div class="layout">
     <nav id="nav" aria-label="Sections"></nav>
     <main id="main">
+      <div id="setbar" class="setbar" hidden></div>
       <section id="dropzone" class="dropzone" tabindex="0">
         <strong>Drop files to pre-fill</strong>
         <span>RELION <code>postprocess.star</code>, <code>run_data.star</code>, <code>job.star</code> · EMDB FSC XML · a previous entry's mmCIF ·
@@ -59,7 +60,7 @@
     <span id="dict-version"></span> ·
     Field names are PDBx/mmCIF items; "required" marks what OneDep usually asks for, not an official rule set.
   </footer>
-  <script src="js/boot.js?v=64427954c4"></script>
-  <script type="module" src="js/app.js?v=64427954c4"></script>
+  <script src="js/boot.js?v=0bb0695fab"></script>
+  <script type="module" src="js/app.js?v=0bb0695fab"></script>
 </body>
 </html>

@@ -1,15 +1,17 @@
-import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=64427954c4";
-import * as tax from "./taxonomy.js?v=64427954c4";
-import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=64427954c4";
-import { harvestFile, readMrcHeader } from "./harvest.js?v=64427954c4";
-import { describeFsc, summariseFscXml } from "./fsc.js?v=64427954c4";
-import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=64427954c4";
-import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=64427954c4";
-import { helpContent } from "./help.js?v=64427954c4";
-import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=64427954c4";
-import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=64427954c4";
+import { applyDefaults, caseFields, DRAFT_FORMAT, fieldActive, fromDraftFile, fromSpec, isEmpty, isRequired, isUnconfirmedDefault, newState, SPEC_FORMAT, tabActive, toDraftFile, toSpec } from "./model.js?v=0bb0695fab";
+import * as tax from "./taxonomy.js?v=0bb0695fab";
+import { checkField, fmtVoxel, gridIssues } from "./validate.js?v=0bb0695fab";
+import { harvestFile, readMrcHeader } from "./harvest.js?v=0bb0695fab";
+import { describeFsc, summariseFscXml } from "./fsc.js?v=0bb0695fab";
+import { clearHalfmapFsc, renderFscPanel } from "./fscpanel.js?v=0bb0695fab";
+import { download, profilesFromKb, profilesToKb, toMmcif } from "./export.js?v=0bb0695fab";
+import { helpContent } from "./help.js?v=0bb0695fab";
+import { desktop, desktopPanel, rememberPaths } from "./desktop.js?v=0bb0695fab";
+import { absorb, displayState, entryOf, entrySpecs, fromSetFile, overrides, PER_ENTRY, resetToInherited, setFindings, TEMPLATE_TOMO_STA, toSetFile } from "./depset.js?v=0bb0695fab";
+import { applies, applyPredictions, explain, loadModel, PIXEL, predictSettings, rankedValues, suggestion, usuallyNone } from "./predict.js?v=0bb0695fab";
 
-const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles" };
+const KEY = { current: "emdb-predep:current", drafts: "emdb-predep:drafts", profiles: "emdb-predep:profiles",
+  set: "emdb-predep:set", sets: "emdb-predep:sets" };
 const UNITS = { kilovolts: "kV", millimetres: "mm", nanometres: "nm", angstroms: "Å", electrons_angstrom_squared: "e⁻/Å²",
   kelvins: "K", degrees: "°", microns: "µm", seconds: "s", mg_per_ml: "mg/mL" };
 const PROFILE_SECTIONS = { facility: ["specimen"], instrument: ["imaging", "recording"], lab: ["depositor", "sample", "specimen", "software"], person: ["depositor"] };
@@ -28,7 +30,7 @@ const h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 
-let data, state;
+let data, state, set = null;   // set: a deposition set being edited (js/depset.js), else null
 const CONTROLLERS = new Set();   // items named in show_if / required_if
 const ui = { tab: {} };          // active tab per section (not saved)
 const picked = {};               // File objects chosen in this page session, by item (not saved)
@@ -37,7 +39,11 @@ const SETTINGS_KEY = "emdb-predep:settings";
 const settings = (() => { try { return { lookups: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { lookups: true }; } })();
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-const save = () => { state.updated = Date.now(); store(KEY.current, state); };
+const save = () => {
+  state.updated = Date.now();
+  if (set) { absorb(set, set.active, state); set.updated = state.updated; store(KEY.set, set); }
+  else store(KEY.current, state);
+};
 
 // ---- boot -------------------------------------------------------------------------------
 // all modules linked (js/boot.js reloads the page once if this never runs)
@@ -50,7 +56,9 @@ async function boot() {
   const [sections, items, links, countries, predictJson, checks] = await Promise.all([get("sections.json"), get("items.json"), get("links.json"),
     get("countries.json").catch(() => []), get("predict_sta.json").catch(() => null), get("quality_checks.json").catch(() => null)]);
   data = { sections, items: items.items, dictVersion: items.dictionary_version, links, countries, predict: loadModel(predictJson), checks };
-  state = load(KEY.current, null);
+  set = load(KEY.set, null);
+  if (set && !set.entries?.every((e) => data.sections.cases[e.case])) set = null;
+  state = set ? displayState(set, set.active, data) : load(KEY.current, null);
   if (!state || !data.sections.cases[state.case]) state = newState(data, "spa_model");
   else applyDefaults(state, data);   // also migrates drafts saved before case/field defaults were split
   state.taxa ??= {};
@@ -81,7 +89,7 @@ async function boot() {
   $("#import-input").addEventListener("change", (e) => { handleFiles([...e.target.files]); e.target.value = ""; });
   setupDrop();
   render();
-  window.__emdbPredep = { get state() { return state; }, data, toSpec: () => toSpec(state, data), toMmcif: () => toMmcif(toSpec(state, data), data.links) };
+  window.__emdbPredep = { get state() { return state; }, get set() { return set; }, data, toSpec: () => toSpec(state, data), toMmcif: () => toMmcif(toSpec(state, data), data.links) };
 }
 
 // ---- rendering ----------------------------------------------------------------------------
@@ -98,11 +106,13 @@ function render() {
     : "Predictions are available for subtomogram averaging only, for now (single-particle statistics are not built yet).";
   $("#case-select").value = state.case;
   $("#draft-name").value = state.name || "";
-  const caseDef = data.sections.cases[state.case];
-  const fields = caseFields(data, state.case);
+  $("#draft-label").firstChild.textContent = !set ? "Draft " : set.active === "shared" ? "Set " : "Entry title ";
+  $("#draft-name").placeholder = !set ? "name this deposition" : set.active === "shared" ? "name this set" : "this entry's title";
+  renderSetBar();
+  const fields = formFields();
   const container = $("#sections");
   container.replaceChildren();
-  for (const sec of data.sections.sections.filter((s) => caseDef.sections.includes(s.id))) {
+  for (const sec of formSections()) {
     const secFields = fields.filter((f) => f.section === sec.id);
     const body = sec.id === "software" ? renderSoftware(secFields[0])
       : h("div", {}, h("div", { class: "grid" }, secFields.filter((f) => !f.tab).map(renderField)),
@@ -117,12 +127,18 @@ function render() {
   verifyPendingTaxa();
 }
 
+/** In a set's shared view: no files, no contour, nothing that describes one reconstruction. */
+const sharedView = () => set?.active === "shared";
+const PER_ENTRY_ITEMS = new Set(Object.entries(PER_ENTRY).flatMap(([c, ks]) => ks.map((k) => `${c}.${k}`)));
+const formFields = () => caseFields(data, state.case).filter((f) => !sharedView() || !PER_ENTRY_ITEMS.has(f.item));
+const formSections = () => data.sections.sections.filter((s) => data.sections.cases[state.case].sections.includes(s.id)
+  && !(sharedView() && ["files", "map"].includes(s.id)));
+
 function refresh() {
-  const caseDef = data.sections.cases[state.case];
-  const fields = caseFields(data, state.case);
+  const fields = formFields();
   const nav = $("#nav");
   nav.replaceChildren();
-  for (const sec of data.sections.sections.filter((s) => caseDef.sections.includes(s.id))) {
+  for (const sec of formSections()) {
     let req = 0, done = 0, errs = 0, unconf = 0;
     for (const f of fields.filter((x) => x.section === sec.id)) {
       const r = checkField(f, f.type === "software" ? null : state.values[f.item], state, data);
@@ -139,6 +155,7 @@ function refresh() {
   }
   const gi = $("#grid-issues");
   if (gi) { const issues = gridIssues(state); gi.replaceChildren(...issues.map((i) => h("div", { class: "bad" }, "⚠ " + i))); }
+  if (set) { const n = setFindings(toSetFile(set, data)).length; $("#set-checks").textContent = n ? `Set checks & export (${n})` : "Set checks & export"; }
 }
 
 function updateFieldMsg(f, r) {
@@ -165,6 +182,7 @@ function updateFieldMsg(f, r) {
   } else {
     src.replaceChildren(...(p && !isEmpty(state.values[f.item]) && p.source !== "manual" ? ["from ", h("b", { title: p.n ? explain(p, labelOf) : null }, p.source)] : []));
   }
+  if (set && !sharedView()) setFieldNote(f, src);
   const none = usuallyNone(data.predict, state, f);
   if (none) {
     src.append(" ", h("span", { class: "predicted", title: `${(100 * none.share).toFixed(1)}% of ${none.n.toLocaleString("en")} EMDB subtomogram-averaging entries`
@@ -610,6 +628,13 @@ function importJson(doc, name) {
     log(`${name}: imported ${incoming.length} profile(s): ${incoming.map((p) => p.scope).join(", ")}`);
     return;
   }
+  if (Array.isArray(doc.entries) && ("shared" in doc || "set" in doc)) {
+    const wasSet = !!set, kept = set ? stashSet() : keepCurrent();
+    openSetData(fromSetFile(doc, data));
+    log(`${name}: opened as the deposition set "${set.name || "unnamed"}" (${set.entries.length} entries)`
+      + (kept ? `; the previous ${wasSet ? "set" : "form"} is under Drafts as "${kept}"` : ""));
+    return;
+  }
   if (doc.format === DRAFT_FORMAT) {
     const next = fromDraftFile(doc, data);
     const kept = keepCurrent();
@@ -638,7 +663,217 @@ function keepCurrent() {
 }
 
 const draftFileName = () => `${(state.name || "deposition").replace(/[^\w.-]+/g, "_")}.draft.json`;
-const saveDraftFile = () => download(draftFileName(), JSON.stringify(toDraftFile(state), null, 1));
+const saveDraftFile = () => (set
+  ? download(`${(set.name || "deposition-set").replace(/[^\w.-]+/g, "_")}.set.json`, (save(), JSON.stringify(toSetFile(set, data), null, 2)))
+  : download(draftFileName(), JSON.stringify(toDraftFile(state), null, 1)));
+
+
+// ---- deposition sets ------------------------------------------------------------------------
+// One form edits one view at a time: the set's shared values, or one entry (its own values over
+// what it inherits). save() writes the view back into the set (absorb), so switching views keeps everything.
+
+function openSetData(next) {
+  set = next;
+  set.active = set.active && (set.active === "shared" || entryOf(set, set.active)) ? set.active : "shared";
+  state = displayState(set, set.active, data);
+  store(KEY.set, set); render();
+}
+
+function switchView(view) {
+  save();
+  set.active = view;
+  state = displayState(set, view, data);
+  store(KEY.set, set); render();
+  window.scrollTo({ top: 0 });
+}
+
+const caseLabel = (c) => data.sections.cases[c]?.label || c;
+
+function renderSetBar() {
+  const bar = $("#setbar");
+  bar.hidden = !set;
+  if (!set) { bar.replaceChildren(); return; }
+  const tab = (view, label, title) => h("button", { type: "button", class: `settab${set.active === view ? " active" : ""}`, title, onclick: () => switchView(view) }, label);
+  bar.replaceChildren(
+    h("span", { class: "setname" }, "Set ", h("b", {}, set.name || "unnamed")),
+    tab("shared", "Shared", "Values every entry inherits (no files: each entry names its own maps)"),
+    ...set.entries.map((e) => tab(e.key, h("span", {}, e.key, h("small", {}, ` ${caseLabel(e.case).split(" ")[0].toLowerCase()}`)),
+      `${e.title || "no title yet"} · ${caseLabel(e.case)}${e.extends ? ` · extends ${e.extends}` : ""}`)),
+    h("button", { type: "button", class: "small", onclick: () => addEntryDialog() }, "+ Entry"),
+    h("button", { type: "button", id: "set-checks", class: "small", onclick: openSet }, "Set checks & export"),
+    h("button", { type: "button", class: "small", title: "Keep the set under Drafts and go back to a single deposition", onclick: closeSet }, "Close set"),
+    h("p", { class: "help" }, sharedView()
+      ? "Shared: what every entry inherits. An entry can still set its own value; files, the contour and per-reconstruction facts (resolution, particle count) are set per entry."
+      : `Entry ${set.active}: values marked "from set: …" are inherited; change one here and only this entry changes.`));
+}
+
+/** Under a field in an entry view: this entry overrides an inherited value, or could share its own. */
+function setFieldNote(f, src) {
+  const own = entryOf(set, set.active).values;
+  const ov = overrides(set, set.active);
+  if (f.item in ov) {
+    const was = Array.isArray(ov[f.item]) ? ov[f.item].join(", ") : ov[f.item];
+    src.append(" ", h("span", { class: "override", title: `This entry sets its own value; the set gives ${was}` }, "overrides the set"), " ",
+      h("button", { class: "small", type: "button", onclick: () => { resetToInherited(set, set.active, f.item); state = displayState(set, set.active, data); save(); render(); } },
+        `use set value (${was})`));
+  } else if (f.item in own && !f.item.startsWith("files.") && !f.item.startsWith("map.") && !PER_ENTRY_ITEMS.has(f.item)
+    && !isEmpty(state.values[f.item]) && !isUnconfirmedDefault(state, f.item)) {
+    src.append(" ", h("button", { class: "small", type: "button", title: "Move this value to the set's shared values, so every entry has it",
+      onclick: () => {
+        save();
+        set.shared.values[f.item] = structuredClone(own[f.item]); set.shared.provenance[f.item] = { source: "manual" };
+        delete own[f.item]; delete entryOf(set, set.active).provenance[f.item];
+        state = displayState(set, set.active, data); save(); render();
+      } }, "share with all entries"));
+  }
+}
+
+const KEY_RE = /^[A-Za-z][\w-]*$/;
+
+function addEntryDialog() {
+  const key = h("input", { placeholder: "e.g. sta_ctf", pattern: KEY_RE.source });
+  const title = h("input", { placeholder: "entry title" });
+  const kind = h("select", {}, Object.keys(data.sections.cases).map((c) => h("option", { value: c, selected: c === state.case }, caseLabel(c))));
+  const ext = h("select", {}, h("option", { value: "" }, "nothing (shared values only)"), set.entries.map((e) => h("option", { value: e.key }, `${e.key} (all but its files, resolution, particle count)`)));
+  ext.addEventListener("change", () => { const p = entryOf(set, ext.value); if (p) kind.value = p.case; });
+  const msg = h("p", { class: "msg error" });
+  dialog("Add an entry to the set",
+    h("div", { class: "form-rows" },
+      h("label", {}, "Key ", key), h("label", {}, "Title ", title), h("label", {}, "Kind ", kind), h("label", {}, "Start from ", ext)),
+    msg,
+    h("div", { class: "actions" }, h("button", { class: "primary", type: "button", onclick: () => {
+      const k = key.value.trim();
+      if (!KEY_RE.test(k)) { msg.textContent = "A key starts with a letter and holds letters, digits, _ or -."; return; }
+      if (entryOf(set, k)) { msg.textContent = `There is already an entry '${k}'.`; return; }
+      save();
+      const parent = ext.value ? entryOf(set, ext.value) : null;
+      set.entries.push({ key: k, title: title.value.trim(), case: kind.value, extends: ext.value || null,
+        related: [], values: {}, provenance: {}, software: [], softwareMode: "append", headers: {} });
+      $("#dialog").close(); switchView(k);
+    } }, "Add")));
+}
+
+/** Deposit order: what an entry links to or extends goes first, so its EMD id can be cited. */
+function depositOrder() {
+  const out = [], seen = new Set();
+  const visit = (k, path = new Set()) => {
+    const e = entryOf(set, k);
+    if (!e || seen.has(k) || path.has(k)) return;
+    path.add(k);
+    for (const d of [e.extends, ...(e.related || []).map((r) => r.entry)]) if (d) visit(d, path);
+    seen.add(k); out.push(k);
+  };
+  set.entries.forEach((e) => visit(e.key));
+  return out;
+}
+
+function renameEntry(e, k) {
+  for (const o of set.entries) {
+    if (o.extends === e.key) o.extends = k;
+    for (const r of o.related || []) if (r.entry === e.key) r.entry = k;
+  }
+  if (set.active === e.key) set.active = k;
+  e.key = k;
+}
+
+function openSet() {
+  save();
+  const doc = toSetFile(set, data);
+  const findings = setFindings(doc);
+  const specs = entrySpecs(set, data);
+  const base = (set.name || "deposition-set").replace(/[^\w.-]+/g, "_");
+  const redraw = () => { store(KEY.set, set); state = displayState(set, set.active, data); render(); openSet(); };
+  const missingOf = (key) => {
+    const s = displayState(set, key, data);
+    return caseFields(data, s.case).filter((f) => fieldActive(f, s, data) && checkField(f, f.type === "software" ? null : s.values[f.item], s, data).level === "missing").length;
+  };
+  const linkRow = (e, r, i) => h("div", { class: "linkrow" },
+    h("select", { onchange: (ev) => { if (ev.target.value === "@id") { delete r.entry; r.id = r.id || ""; } else { r.entry = ev.target.value; delete r.id; } redraw(); } },
+      set.entries.filter((o) => o.key !== e.key).map((o) => h("option", { value: o.key, selected: r.entry === o.key }, o.key)),
+      h("option", { value: "@id", selected: !r.entry }, "an EMD / EMPIAR id…")),
+    !r.entry ? h("input", { value: r.id || "", placeholder: "EMD-12345 or EMPIAR-10164", onchange: (ev) => { r.id = ev.target.value.trim(); redraw(); } }) : null,
+    h("input", { value: r.type || "", placeholder: "content type (as OneDep's Related entries page lists it)", onchange: (ev) => { r.type = ev.target.value.trim() || null; redraw(); } }),
+    h("input", { value: r.details || "", placeholder: "details (optional)", onchange: (ev) => { r.details = ev.target.value.trim() || undefined; redraw(); } }),
+    h("button", { class: "small", type: "button", onclick: () => { e.related.splice(i, 1); redraw(); } }, "remove"));
+  const rows = set.entries.map((e, i) => h("div", { class: "setentry" },
+    h("div", { class: "setentry-head" },
+      h("input", { value: e.key, class: "key", title: "Key: how other entries refer to this one", onchange: (ev) => {
+        const k = ev.target.value.trim();
+        if (KEY_RE.test(k) && !entryOf(set, k)) renameEntry(e, k);
+        redraw();
+      } }),
+      h("span", {}, caseLabel(e.case)),
+      h("label", {}, "extends ", h("select", { onchange: (ev) => { e.extends = ev.target.value || null; redraw(); } },
+        h("option", { value: "" }, "—"), set.entries.filter((o) => o.key !== e.key).map((o) => h("option", { value: o.key, selected: e.extends === o.key }, o.key)))),
+      h("span", { class: "src" }, (() => { const n = missingOf(e.key); return n ? `${n} usually-required field${n > 1 ? "s" : ""} empty` : "required fields filled"; })()),
+      h("span", { class: "actions" },
+        h("button", { class: "small", type: "button", disabled: i === 0, title: "Move up", onclick: () => { set.entries.splice(i - 1, 0, ...set.entries.splice(i, 1)); redraw(); } }, "↑"),
+        h("button", { class: "small", type: "button", onclick: () => { $("#dialog").close(); switchView(e.key); } }, "Edit"),
+        h("button", { class: "small", type: "button", onclick: () => download(`${e.key}.deposition.json`, JSON.stringify(specs[e.key], null, 2)) }, "deposition.json"),
+        h("button", { class: "small", type: "button", onclick: () => download(`${e.key}_metadata.cif`, toMmcif(specs[e.key], data.links, e.key), "chemical/x-mmcif") }, "metadata mmCIF"),
+        h("button", { class: "small", type: "button", onclick: () => {
+          if (!confirm(`Remove entry '${e.key}' and its own values from the set?`)) return;
+          set.entries.splice(i, 1);
+          for (const o of set.entries) { if (o.extends === e.key) o.extends = null; o.related = (o.related || []).filter((r) => r.entry !== e.key); }
+          if (set.active === e.key) set.active = "shared";
+          redraw();
+        } }, "remove"))),
+    h("div", { class: "src" }, e.title || "no title yet"),
+    h("div", { class: "links" }, h("b", {}, "Related entries "), ...(e.related || []).map((r, j) => linkRow(e, r, j)),
+      h("button", { class: "small", type: "button", onclick: () => { (e.related ||= []).push({ entry: set.entries.find((o) => o.key !== e.key)?.key, type: null }); redraw(); } }, "+ link"))));
+  dialog(`Deposition set: ${set.name || "unnamed"}`,
+    h("p", { class: "help" }, "Each entry is deposited on its own in OneDep, with its own maps and title; the set keeps what they share in one place. ",
+      "Deposit in this order, so later entries can cite the EMD ids of earlier ones: ", h("b", {}, depositOrder().join(" → ")), ". ",
+      "Then fill in each Related entries page with the EMD ids the earlier depositions got."),
+    findings.length ? h("div", {}, findings.map((x) => h("div", { class: `msg ${x.level}` }, `${x.level === "error" ? "⚠" : "•"} ${x.message}`)))
+      : h("p", { class: "msg" }, "No set problems found."),
+    ...rows,
+    h("div", { class: "actions" },
+      h("button", { class: "primary", type: "button", title: "For the emdb-predep CLI: emdb-predep set validate|expand|check",
+        onclick: () => download(`${base}.set.json`, JSON.stringify(doc, null, 2)) }, "Download set file"),
+      h("button", { type: "button", onclick: () => addEntryDialog() }, "Add entry")),
+    h("p", { class: "help" }, "The set file opens again here (Import, or drop it on the form) and in the CLI: ",
+      h("code", {}, "emdb-predep set expand set.json"), " writes one deposition file per entry, ",
+      h("code", {}, "emdb-predep set check set.json"), " runs the map checks for every entry. ",
+      "Link content types are free text for now: use the wording OneDep's Related entries page offers."));
+}
+
+function startSet(fromTemplate) {
+  if (fromTemplate) {
+    const kept = keepCurrent();
+    openSetData(fromSetFile(TEMPLATE_TOMO_STA, data));
+    log("Started a tomogram + subtomogram averages set (CTF-corrected and denoised)" + (kept ? `; the previous form is under Drafts as "${kept}"` : ""));
+    return;
+  }
+  // the current form becomes the shared values and the first entry
+  const cur = structuredClone(state);
+  const next = { name: cur.name || "", active: "e1", taxa: cur.taxa, predict: cur.predict,
+    shared: { case: cur.case, values: {}, provenance: {}, software: [] },
+    entries: [{ key: "e1", title: cur.name || "", case: cur.case, extends: null, related: [], values: {}, provenance: {}, software: [], softwareMode: "append", headers: cur.headers || {} }] };
+  absorb(next, "shared", { ...cur, values: Object.fromEntries(Object.entries(cur.values).filter(([k]) => !k.startsWith("files.") && !k.startsWith("map.") && !PER_ENTRY_ITEMS.has(k))) });
+  absorb(next, "e1", cur);
+  openSetData(next);
+  log("This form is now a deposition set: its values are shared, its files belong to entry e1. Add the other entries with + Entry.");
+}
+
+/** Keep the open set under Drafts (a different name if one is taken). Returns the name. */
+function stashSet() {
+  save();
+  const sets = load(KEY.sets, {});
+  let name = set.name || "unnamed set";
+  if (name in sets && JSON.stringify(sets[name].entries) !== JSON.stringify(set.entries)) name = `${name} (${new Date().toLocaleString()})`;
+  sets[name] = structuredClone(set); store(KEY.sets, sets);
+  return name;
+}
+
+function closeSet() {
+  const name = stashSet();
+  set = null; localStorage.removeItem(KEY.set);
+  state = load(KEY.current, null) || newState(data, "spa_model");
+  if (!data.sections.cases[state.case]) state = newState(data, "spa_model");
+  render();
+  log(`The set is kept under Drafts as "${name}"`);
+}
 
 // ---- dialogs ------------------------------------------------------------------------------
 function dialog(title, ...body) {
@@ -654,7 +889,9 @@ function openHelp() {
 }
 
 function openReview() {
-  const spec = toSpec(state, data);
+  if (sharedView()) { openSet(); return; }
+  if (set) save();
+  const spec = set ? entrySpecs(set, data)[set.active] : toSpec(state, data);
   const fields = caseFields(data, state.case);
   const missing = [], problems = [];
   for (const f of fields) {
@@ -663,7 +900,7 @@ function openReview() {
     else if (r.level === "error" || r.level === "warning") problems.push(`${f.label}: ${r.msg}`);
   }
   problems.push(...gridIssues(state));
-  const base = (state.name || "deposition").replace(/[^\w.-]+/g, "_");
+  const base = set ? set.active : (state.name || "deposition").replace(/[^\w.-]+/g, "_");
   const copyBtn = (text) => h("button", { class: "small copy", type: "button", onclick: (e) => { navigator.clipboard.writeText(String(text)); e.target.textContent = "copied"; } }, "copy");
   const caseDef = data.sections.cases[state.case];
   const crib = [];
@@ -683,7 +920,7 @@ function openReview() {
     }
     if (rows.length) crib.push(h("h4", {}, sec.label), h("table", { class: "crib" }, rows));
   }
-  dialog(`Review: ${caseDef.label}`,
+  dialog(set ? `Review: entry ${set.active} of set ${set.name || "unnamed"} (${caseDef.label})` : `Review: ${caseDef.label}`,
     h("div", { class: "actions" },
       h("button", { class: "primary", type: "button", onclick: () => download(`${base}.json`, JSON.stringify(spec, null, 2)) }, "Download deposition.json"),
       h("button", { type: "button", onclick: () => download(`${base}_metadata.cif`, toMmcif(spec, data.links, base), "chemical/x-mmcif") }, "Download metadata mmCIF"),
@@ -717,14 +954,27 @@ function openDrafts() {
         if (!name) return;
         state.name = name; drafts[name] = structuredClone(state); store(KEY.drafts, drafts); save(); render(); openDrafts();
       } }, "Save current draft"),
-      h("button", { type: "button", onclick: () => { if (confirm("Start a new, empty deposition? Unsaved changes to the current one are lost.")) { state = newState(data, state.case); save(); render(); $("#dialog").close(); } } }, "New deposition"),
+      h("button", { type: "button", onclick: () => { if (confirm("Start a new, empty deposition? Unsaved changes to the current one are lost.")) { if (set) closeSet(); state = newState(data, state.case); save(); render(); $("#dialog").close(); } } }, "New deposition"),
       h("button", { type: "button", title: "The whole form as it stands, unconfirmed values included. Open it again with Import or by dropping it on the form.",
         onclick: saveDraftFile }, "Save draft to file")),
     h("p", { class: "help" }, "Drafts here stay in this browser. To keep a copy or carry on on another computer, ",
       h("b", {}, "Save draft to file"), " (", h("code", {}, ".draft.json"), "): it reopens exactly as saved. ",
       "Maps are not stored in it, only their names and header facts; re-pick them to check them again. ",
       "For the CLI or OneDep, use Review & export instead."),
-    Object.keys(drafts).length ? list : h("p", { class: "help" }, "No saved drafts yet."));
+    Object.keys(drafts).length ? list : h("p", { class: "help" }, "No saved drafts yet."),
+    h("h4", {}, "Deposition sets: several linked entries"),
+    h("p", { class: "help" }, "For data deposited as several EMDB entries that share most of their metadata, e.g. tomograms with the ",
+      "subtomogram averages made from them. Shared values are entered once; each entry has its own maps, title and resolution."),
+    set ? h("p", { class: "help" }, `The set "${set.name || "unnamed"}" is open.`) : h("div", { class: "actions" },
+      h("button", { type: "button", onclick: () => { $("#dialog").close(); startSet(true); } }, "New set: tomogram + subtomogram averages (CTF-corrected and denoised)"),
+      h("button", { type: "button", onclick: () => { $("#dialog").close(); startSet(false); } }, "Turn this form into a set")),
+    (() => {
+      const sets = load(KEY.sets, {});
+      return Object.keys(sets).length ? h("div", { class: "list" }, Object.entries(sets).map(([name, st]) =>
+        h("div", { class: "item" }, h("span", {}, h("b", {}, name), ` · ${st.entries.map((e) => e.key).join(", ")}`),
+          h("span", {}, h("button", { type: "button", disabled: !!set, onclick: () => { keepCurrent(); delete sets[name]; store(KEY.sets, sets); openSetData(st); $("#dialog").close(); } }, "Open"), " ",
+            h("button", { type: "button", onclick: () => { delete sets[name]; store(KEY.sets, sets); openDrafts(); } }, "Delete"))))) : null;
+    })());
 }
 
 function openProfiles() {

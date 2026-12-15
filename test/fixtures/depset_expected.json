@@ -1,0 +1,3859 @@
+[
+ {
+  "name": "complete",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": []
+ },
+ {
+  "name": "unknown extends",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "nope",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "error": "'extends' names an unknown entry 'nope'"
+  },
+  "findings": [
+   [
+    "set/extends",
+    "error"
+   ]
+  ]
+ },
+ {
+  "name": "extends cycle",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "extends": "sta_dn"
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "error": "'extends' makes a cycle: sta_ctf -> sta_dn -> sta_ctf"
+  },
+  "findings": [
+   [
+    "set/extends",
+    "error"
+   ]
+  ]
+ },
+ {
+  "name": "duplicate key",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "error": "'extends' makes a cycle: sta_ctf -> sta_ctf"
+  },
+  "findings": [
+   [
+    "set/extends",
+    "error"
+   ],
+   [
+    "set/key",
+    "error"
+   ]
+  ]
+ },
+ {
+  "name": "duplicate title",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "x, STA (CTF-corrected)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "x, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": [
+   [
+    "set/titles",
+    "error"
+   ]
+  ]
+ },
+ {
+  "name": "bad links",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "missing",
+       "type": "t"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "t"
+      },
+      {
+       "id": "1234"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "missing",
+       "type": "t"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "t"
+      },
+      {
+       "id": "1234"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": [
+   [
+    "set/sta_ctf/related",
+    "error"
+   ],
+   [
+    "set/sta_ctf/related",
+    "error"
+   ],
+   [
+    "set/sta_ctf/related",
+    "error"
+   ],
+   [
+    "set/sta_ctf/related",
+    "warning"
+   ]
+  ]
+ },
+ {
+  "name": "no tomogram link",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": []
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": [
+   [
+    "set/sta_ctf/tomogram",
+    "warning"
+   ]
+  ]
+ },
+ {
+  "name": "external link",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "id": "EMPIAR-10164",
+       "type": "other"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "id": "EMPIAR-10164",
+       "type": "other"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": []
+ },
+ {
+  "name": "shared files and resolution",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ],
+     "em_3d_reconstruction": {
+      "resolution": 8
+     }
+    },
+    "files": {
+     "primary_map": "x.mrc"
+    },
+    "map": {
+     "contour": 1
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_3d_reconstruction": {
+       "resolution": 8
+      },
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "map": {
+      "contour": 1
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "em.em_3d_reconstruction.resolution": "shared",
+     "map.contour": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      },
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "map.contour": "entry",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_3d_reconstruction": {
+       "resolution": 7.6,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      },
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      }
+     },
+     "map": {
+      "contour": 1
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "map.contour": "shared",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": [
+   [
+    "set/shared/contour",
+    "warning"
+   ],
+   [
+    "set/shared/em_3d_reconstruction",
+    "warning"
+   ],
+   [
+    "set/shared_files",
+    "error"
+   ]
+  ]
+ },
+ {
+  "name": "acquisition override",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      },
+      "em_imaging": {
+       "accelerating_voltage": 200
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 200
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "entry",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": [
+   [
+    "set/tomo/acquisition",
+    "warning"
+   ]
+  ]
+ },
+ {
+  "name": "method mismatch",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": [
+   [
+    "set/sta_ctf/method",
+    "error"
+   ],
+   [
+    "set/sta_dn/method",
+    "error"
+   ]
+  ]
+ },
+ {
+  "name": "missing title",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": [
+   [
+    "set/tomo/title",
+    "warning"
+   ]
+  ]
+ },
+ {
+  "name": "replace software",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ]
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_software": [
+       {
+        "name": "Warp",
+        "version": "2",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "Warp",
+        "version": "2",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": []
+ },
+ {
+  "name": "web form cases",
+  "doc": {
+   "set": "t",
+   "shared": {
+    "depositor": {
+     "email": "a@b.org",
+     "orcids": [
+      "0000-0002-1825-0097"
+     ],
+     "country": "United Kingdom"
+    },
+    "em": {
+     "em_imaging": {
+      "microscope_model": "TFS KRIOS",
+      "accelerating_voltage": 300
+     },
+     "em_software": [
+      {
+       "name": "RELION",
+       "version": "5.0",
+       "category": "RECONSTRUCTION"
+      }
+     ]
+    }
+   },
+   "entries": [
+    {
+     "key": "tomo",
+     "title": "X, tomogram",
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     }
+    },
+    {
+     "key": "sta_ctf",
+     "title": "X, STA (CTF-corrected)",
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "em": {
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "case": "subtomo"
+    },
+    {
+     "key": "sta_dn",
+     "title": "X, STA (denoised)",
+     "extends": "sta_ctf",
+     "em": {
+      "em_3d_reconstruction": {
+       "resolution": 7.6
+      },
+      "em_software+": [
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ]
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "related": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ]
+    }
+   ]
+  },
+  "resolved": {
+   "tomo": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "TOMOGRAPHY"
+      }
+     },
+     "experiment": {
+      "subtype": "tomography"
+     },
+     "files": {
+      "primary_map": "tomo.mrc"
+     },
+     "title": "X, tomogram",
+     "related_entries": [],
+     "set": {
+      "name": "t",
+      "entry": "tomo",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "files.primary_map": "entry"
+    }
+   },
+   "sta_ctf": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution": 8.1,
+       "num_particles": 5000,
+       "resolution_method": "FSC 0.143 CUT-OFF"
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "map": {
+      "contour": 0.5
+     },
+     "files": {
+      "primary_map": "sta.mrc",
+      "half_maps": [
+       "h1.mrc",
+       "h2.mrc"
+      ]
+     },
+     "title": "X, STA (CTF-corrected)",
+     "case": "subtomo",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_ctf",
+      "extends": []
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared",
+     "experiment.subtype": "entry",
+     "em.em_experiment.reconstruction_method": "entry",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "em.em_3d_reconstruction.num_particles": "entry",
+     "em.em_3d_reconstruction.resolution_method": "entry",
+     "map.contour": "entry",
+     "files.primary_map": "entry",
+     "files.half_maps": "entry"
+    }
+   },
+   "sta_dn": {
+    "spec": {
+     "depositor": {
+      "email": "a@b.org",
+      "orcids": [
+       "0000-0002-1825-0097"
+      ],
+      "country": "United Kingdom"
+     },
+     "em": {
+      "em_imaging": {
+       "microscope_model": "TFS KRIOS",
+       "accelerating_voltage": 300
+      },
+      "em_software": [
+       {
+        "name": "RELION",
+        "version": "5.0",
+        "category": "RECONSTRUCTION"
+       },
+       {
+        "name": "cryoCARE",
+        "version": "0.3",
+        "category": "OTHER"
+       }
+      ],
+      "em_experiment": {
+       "reconstruction_method": "SUBTOMOGRAM AVERAGING"
+      },
+      "em_3d_reconstruction": {
+       "resolution_method": "FSC 0.143 CUT-OFF",
+       "resolution": 7.6
+      }
+     },
+     "experiment": {
+      "subtype": "subtomogram"
+     },
+     "files": {
+      "primary_map": "sta_dn.mrc"
+     },
+     "title": "X, STA (denoised)",
+     "related_entries": [
+      {
+       "entry": "tomo",
+       "type": "associated EM volume"
+      },
+      {
+       "entry": "sta_ctf",
+       "type": "other EM volume"
+      }
+     ],
+     "set": {
+      "name": "t",
+      "entry": "sta_dn",
+      "extends": [
+       "sta_ctf"
+      ]
+     }
+    },
+    "prov": {
+     "depositor.email": "shared",
+     "depositor.orcids": "shared",
+     "depositor.country": "shared",
+     "em.em_imaging.microscope_model": "shared",
+     "em.em_imaging.accelerating_voltage": "shared",
+     "em.em_software": "shared + entry",
+     "experiment.subtype": "extends sta_ctf",
+     "em.em_experiment.reconstruction_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution_method": "extends sta_ctf",
+     "em.em_3d_reconstruction.resolution": "entry",
+     "files.primary_map": "entry"
+    }
+   }
+  },
+  "findings": []
+ },
+ {
+  "name": "no entries",
+  "doc": {
+   "set": "e",
+   "shared": {},
+   "entries": []
+  },
+  "resolved": {},
+  "findings": [
+   [
+    "set/entries",
+    "error"
+   ]
+  ]
+ }
+]

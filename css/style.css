@@ -170,3 +170,24 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .fsc-panel .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .fsc-panel .row label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: normal; }
 .fsc-panel input[type=checkbox] { width: auto; padding: 0; margin: 0; display: inline-block; }
+
+/* deposition sets */
+.setbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; margin-bottom: 14px;
+  border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); background: var(--panel); }
+.setbar .setname { margin-right: 6px; }
+.setbar .help { flex-basis: 100%; margin: 4px 0 0; }
+.settab { border-radius: 14px; }
+.settab small { color: var(--muted); }
+.settab.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.settab.active small { color: inherit; opacity: .8; }
+.src .override { color: var(--warn); font-weight: 600; }
+.setentry { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+.setentry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.setentry-head .key { width: 9em; font-weight: 600; }
+.setentry-head .actions { flex-basis: 100%; justify-content: flex-end; display: flex; gap: 4px; flex-wrap: wrap; }
+.setentry .links { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.linkrow { display: flex; flex-wrap: wrap; gap: 4px; }
+.linkrow input { min-width: 12em; }
+.form-rows { display: grid; gap: 8px; }
+.form-rows label { display: grid; grid-template-columns: 7em 1fr; align-items: center; }
+.setentry input, .setentry select, .form-rows input, .form-rows select { border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; background: var(--bg); }

@@ -165,6 +165,29 @@ These are warnings only: each also fires on some correct entries.
 Drop-down lists and "did you mean" hints use OneDep's own vocabularies
 (`_pdbx_item_enumeration` in the PDBx dictionary).
 
+**Deposition sets** (`js/depset.js`): several linked EMDB entries from one study,
+such as a tomogram plus subtomogram averages from CTF-corrected and from
+denoised tomograms. Start one under Drafts, from the tomogram + averages
+template or from the current form, or import a set file from
+`emdb-predep set init`.
+- A bar above the form switches between **Shared** and each entry.
+  - Shared values reach every entry.
+  - An entry shows inherited values as "from set: shared" or
+    "from set: extends sta_ctf".
+- Changing an inherited value in one entry changes only that entry. The field
+  says "overrides the set" and offers "use set value".
+- An entry's own value can be moved to Shared ("share with all entries").
+- Never shared or inherited: files, the contour level, resolution and particle
+  count.
+- **Set checks & export** shows:
+  - the CLI's cross-set checks, with the same rules;
+  - the deposit order (what an entry links to or extends goes first);
+  - each entry's related links and `extends`;
+  - per-entry deposition.json and metadata mmCIF;
+  - the set file for `emdb-predep set validate|expand|check`.
+- Link content types are free text, as in the CLI, until OneDep's list is
+  confirmed.
+
 ## Run locally
 
 ES modules need http, so `file://` won't work:
@@ -236,6 +259,7 @@ js/export.js    mmCIF writer, profile import/export
 js/taxonomy.js  NCBI Taxonomy suggest / details (cached, rate-limited)
 js/predict.js   predictive fill (modes, confidence, provenance)
 js/checks.js    EMDB-derived cross-field checks
+js/depset.js    deposition sets: set file resolve/checks (as the CLI), shared/entry layering in the form
 js/boot.js      plain script: reload once if the modules failed to load
 scripts/stamp.mjs  version stamp on every link (run before committing)
 test/           node --test

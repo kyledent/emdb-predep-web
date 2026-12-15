@@ -1,7 +1,7 @@
 // "Compute FSC here" panel under the half-map field. The half maps are read from disk by a
 // background worker (js/fscworker.js) in this browser; nothing is uploaded.
-import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=64427954c4";
-import { DETAILS_INTRO, ZERO_MEAN_REL, stopgapBandShell, zeroMeanWarning, describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=64427954c4";
+import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=0bb0695fab";
+import { DETAILS_INTRO, ZERO_MEAN_REL, stopgapBandShell, zeroMeanWarning, describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=0bb0695fab";
 
 export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels: fine, but takes a while
 export const MAX_BYTES = 0.9e9;        // ~420^3 unmasked, ~380^3 with a mask: beyond this browsers tend to run out of memory
@@ -213,7 +213,7 @@ function pairProblem([a, b], state) {
 
 function start(ctx, [half1, half2], mask, search = null) {
   const { state } = ctx;
-  const worker = new Worker(new URL("./fscworker.js?v=64427954c4", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./fscworker.js?v=0bb0695fab", import.meta.url), { type: "module" });
   run = { worker, stage: "starting", value: 0 };
   const notes = [];
   worker.onmessage = ({ data: m }) => {

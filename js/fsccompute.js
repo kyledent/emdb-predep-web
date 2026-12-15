@@ -5,7 +5,7 @@
 // Memory: both half maps are packed into ONE complex volume (half1 real, half2 imaginary), so
 // one 3D FFT gives both transforms: F1(k) = (Z(k) + conj Z(-k)) / 2, F2(k) = (Z(k) - conj Z(-k)) / 2i.
 // That is 8 bytes per voxel, plus one map's raw data (≤ 4 bytes per voxel) while reading.
-import { bandLimitShell, dipBand } from "./fsc.js?v=64427954c4";
+import { bandLimitShell, dipBand } from "./fsc.js?v=0bb0695fab";
 
 export const BYTES_PER_VOXEL = 12;
 

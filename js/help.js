@@ -110,6 +110,13 @@ export function helpContent(h) {
       "The .draft.json reopens exactly as saved, unconfirmed values included: drop it on the form or use Import…. ",
       "Maps are not stored in it; pick them again to re-check them. Opening a file keeps the form it replaces under Drafts."),
 
+    h("h4", { id: "help-sets" }, "Several linked entries (deposition sets)"),
+    h("p", {}, "A tomogram and the subtomogram averages made from it, or averages from CTF-corrected and from denoised tomograms, ",
+      "are separate EMDB entries that share most of their metadata. Drafts → New set starts a set from a template or from this form. ",
+      "Enter shared values once under Shared; each entry adds its own maps, title, resolution and anything that differs. ",
+      "Set checks & export gives the deposit order, the related-entry links, each entry's files, and the set file for the CLI. ",
+      "Each entry is still deposited on its own in OneDep: deposit in the order shown and cite earlier EMD ids on the Related entries page."),
+
     h("h4", { id: "help-privacy" }, "What leaves your computer"),
     h("p", {}, "Nothing, until you upload to OneDep yourself. This page reads files locally; drafts are stored in this browser. ",
       "The only network calls are optional NCBI Taxonomy lookups of organism names or ids (switch: NCBI lookups)."),

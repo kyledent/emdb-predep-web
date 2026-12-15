@@ -1,7 +1,7 @@
 // In-browser harvesters. Files are read locally; nothing leaves the browser.
 // Ports of emdb_predep.metadata.relion / star and the mmCIF KB harvester.
 
-import { describeFsc, fscSummary, shellsFromFreq, summariseFscXml } from "./fsc.js?v=64427954c4";
+import { describeFsc, fscSummary, shellsFromFreq, summariseFscXml } from "./fsc.js?v=0bb0695fab";
 
 // ---- line streaming (handles multi-GB STAR files and .gz) ---------------------------
 async function* lines(file) {
