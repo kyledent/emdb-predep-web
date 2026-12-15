@@ -12,7 +12,7 @@
 // A filled prediction is marked "predicted" and, like an assumed default, is left out of
 // every export until the depositor confirms it.
 
-import { caseFields, fieldActive, isEmpty } from "./model.js?v=6fa3720f4a";
+import { caseFields, fieldActive, isEmpty } from "./model.js?v=e57cfe84b5";
 
 export const MODES = ["auto", "suggest", "off"];
 export const PIXEL = "em_map.pixel_spacing_x";

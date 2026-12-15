@@ -28,7 +28,9 @@ organisms (see below).
   mask it applies RELION's phase-randomisation correction (Chen et al. 2013;
   same seeded random phases and RELION's exact randomisation boundaries as the
   CLI) and checks the mask: hard or sharp edge, touching the box, density left
-  outside, mask-induced correlation. Low-pass filtered half maps are detected
+  outside, mask-induced correlation, a mask whose Fourier transform spreads as
+  far as the band limit, and masked FSC past the band limit (mask leakage;
+  the plot stops masked curves there). Low-pass filtered half maps are detected
   from the shell power (crossings stop at the filter edge), and an early dip in
   the unmasked FSC is tested for each mask by randomising only the dip shells
   (10 draws averaged, adjustable), so a mask cannot hide a real dip; masks too

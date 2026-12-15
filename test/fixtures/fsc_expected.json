@@ -82,7 +82,8 @@
   "boundary_voxels": 790,
   "edge_width_A": 0.0,
   "max_on_box_faces": 0.0,
-  "density_outside": null
+  "density_outside": null,
+  "spread_shell_99": null
  },
  "draws": null,
  "meanRel": [
@@ -98,7 +99,8 @@
  "res_0143_masked_uncorrected": 2.926430497852201,
  "checks": [
   "fsc/nyquist",
-  "mask/hard"
+  "mask/hard",
+  "mask/spread"
  ],
  "detailsText": null,
  "search_opts": {
@@ -149,7 +151,8 @@
       "boundary_voxels": 150,
       "edge_width_A": 4.090666891733805,
       "max_on_box_faces": 0.0,
-      "density_outside": null
+      "density_outside": null,
+      "spread_shell_99": 6
      },
      "flags": [
       "fsc/nyquist"
@@ -215,7 +218,8 @@
       "boundary_voxels": 314,
       "edge_width_A": 3.5108282186423136,
       "max_on_box_faces": 0.0,
-      "density_outside": null
+      "density_outside": null,
+      "spread_shell_99": 5
      },
      "flags": [
       "fsc/nyquist"
@@ -281,7 +285,8 @@
       "boundary_voxels": 506,
       "edge_width_A": 3.7201583074486773,
       "max_on_box_faces": 0.09549161791801453,
-      "density_outside": null
+      "density_outside": null,
+      "spread_shell_99": 5
      },
      "flags": [
       "fsc/nyquist",
@@ -348,7 +353,8 @@
       "boundary_voxels": 745,
       "edge_width_A": 3.3206713236418346,
       "max_on_box_faces": 0.9567728042602539,
-      "density_outside": null
+      "density_outside": null,
+      "spread_shell_99": 4
      },
      "flags": [
       "fsc/nyquist",
@@ -436,7 +442,8 @@
       "boundary_voxels": 144,
       "edge_width_A": 4.405555797947778,
       "max_on_box_faces": 0.0,
-      "density_outside": null
+      "density_outside": null,
+      "spread_shell_99": 6
      },
      "flags": [
       "fsc/nyquist"
@@ -502,7 +509,8 @@
       "boundary_voxels": 312,
       "edge_width_A": 3.662500201509549,
       "max_on_box_faces": 0.08302726596593857,
-      "density_outside": null
+      "density_outside": null,
+      "spread_shell_99": 5
      },
      "flags": [
       "fsc/nyquist",
@@ -569,7 +577,8 @@
       "boundary_voxels": 512,
       "edge_width_A": 3.2982423689682037,
       "max_on_box_faces": 0.9474430680274963,
-      "density_outside": null
+      "density_outside": null,
+      "spread_shell_99": 5
      },
      "flags": [
       "fsc/nyquist",
@@ -636,7 +645,8 @@
       "boundary_voxels": 660,
       "edge_width_A": 3.448939583698908,
       "max_on_box_faces": 1.0,
-      "density_outside": null
+      "density_outside": null,
+      "spread_shell_99": 5
      },
      "flags": [
       "fsc/nyquist",

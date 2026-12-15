@@ -88,6 +88,7 @@ export function helpContent(h) {
       "so its page may show a lower resolution than your masked curve. "),
     h("p", {}, "Two cases a mask can mislead: if the half maps were low-pass filtered (the form sees the shell power collapse), FSC values beyond the filter ",
       "are round-off, so crossings stop at the filter edge, and a masked curve that only crosses 0.143 there reflects the filter, not the resolution. ",
+      "Past that edge the half maps carry nothing, so any masked FSC there is signal leaked through the mask from lower shells: the plot stops masked curves at the edge, and the form warns when the masked FSC past it is still high, and when the mask's own Fourier transform spreads as far as the edge (hard or small masks). ",
       "If the unmasked FSC dips below 0.143 early and recovers, a mask can make the dip vanish by leaking signal in from stronger shells; for each mask the ",
       "form therefore also randomises only the dip shells (averaging 10 independent draws by default; fewer is quicker but noisier on small boxes) and subtracts what still correlates there. ",
       "It warns when the dip was only hidden, and calls the dip untestable when the mask is so tight that those shells still correlate after randomising them. ",

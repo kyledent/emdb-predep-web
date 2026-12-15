@@ -144,6 +144,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .fsc-plot text { font-size: 10px; fill: var(--muted); }
 .fsc-plot .grid { stroke: var(--line); }
 .fsc-plot polyline { stroke-width: 1.6; }
+.fsc-plot .beyond-band { fill: var(--line); opacity: 0.6; }
 .fsc-plot .corrected, .key.corrected { stroke: var(--accent); color: var(--accent); stroke-width: 2; }
 .fsc-plot .tested, .key.tested { stroke: var(--warn); color: var(--warn); stroke-width: 2; }
 .fsc-plot .masked, .key.masked { stroke: var(--accent); color: var(--accent); stroke-dasharray: 5 3; opacity: 0.6; }

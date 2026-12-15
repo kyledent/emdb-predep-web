@@ -130,6 +130,25 @@ export function correctedFsc(masked, random, shell) {
 }
 
 /** Mask warnings, same rules and thresholds as emdb_predep.fsc.mask_findings. */
+export const LEAK_BEYOND_BAND = 0.143;
+
+/** Mask-leakage warnings (same as emdb_predep.fsc.leakage_findings). nshell: shells to Nyquist. */
+export function leakageWarnings(mm, freq, masked, corrected, band, nshell) {
+  const out = [], lim = band || nshell, sp = mm?.spread_shell_99;
+  if (mm && lim && (sp == null || sp >= lim)) {
+    const where = sp == null ? "past Nyquist" : sp >= 1 ? `out to shell ${sp} (${(1 / freq[sp - 1]).toFixed(1)} Å)` : "at shell 0";
+    const edge = band ? `the band limit (shell ${band})` : `Nyquist (shell ${nshell})`;
+    out.push({ level: "warning", check: "mask/spread", message: `99% of the mask's Fourier power lies ${where}, as far as ${edge}: masking spreads each shell's signal that far, so the masked FSC at high resolution can be correlation leaked from lower shells, which the phase-randomisation correction does not remove. Use a wider or softer mask.` });
+  }
+  if (band && band < nshell) {
+    const mean = (c) => c.slice(band, nshell).reduce((a, v) => a + v, 0) / (nshell - band);
+    const leak = mean(masked), cleak = mean(corrected);
+    if (leak >= LEAK_BEYOND_BAND) out.push({ level: "warning", check: "mask/leak_beyond_band", leak, cleak,
+      message: `Past the band limit (${(1 / freq[band - 1]).toFixed(2)} Å) the half maps carry no signal, yet the masked FSC there averages ${leak.toFixed(2)} (${cleak.toFixed(2)} after the phase-randomisation correction): that is correlation leaked through the mask from lower shells, and the same leakage raises the masked FSC inside the band. Treat the masked resolution as optimistic, and use a wider or softer mask.` });
+  }
+  return out;
+}
+
 export function maskWarnings(mm, randomAtRes, resMasked, resCorrected) {
   const out = [];
   const w = (check, message) => out.push({ level: "warning", check, message });
@@ -287,6 +306,7 @@ export function halfmapFindings(res, claimed, tolerance = 0.1) {
     }
     s.res_0143_masked_uncorrected = resMasked;
     out.push(...maskWarnings(res.mask, rAt, resMasked, s.res_0143));
+    out.push(...leakageWarnings(res.mask, res.freq, curves.masked, curves.corrected, band, res.freq.length));
     const t = curves.tested.slice(0, n);
     s.dip = hasDip(t);
     s.dip_relion_curve = hasDip(curves.corrected.slice(0, n));

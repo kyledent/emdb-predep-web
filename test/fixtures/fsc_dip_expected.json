@@ -190,7 +190,8 @@
   "boundary_voxels": 1314,
   "edge_width_A": 7.494672754946728,
   "max_on_box_faces": 0.0,
-  "density_outside": 0.0
+  "density_outside": 0.0,
+  "spread_shell_99": 6
  },
  "draws": 10,
  "meanRel": [
@@ -209,7 +210,8 @@
   "fsc/band_limited",
   "fsc/claimed",
   "mask/dip_untestable",
-  "mask/inflation"
+  "mask/inflation",
+  "mask/leak_beyond_band"
  ],
  "detailsText": "The unmasked half-map FSC (as in the EMDB validation report) falls below 0.143 between 20.0 and 10.0 A, then recovers and stays above 0.143 up to the band limit (5.7 A). [say what causes the dip, e.g. lattice or filament spacing, a filter, a mask]. The FSC beyond the dip is real, so a resolution read from its first 0.143 crossing (20.5 A) understates the information in the map.",
  "search_opts": {
@@ -262,12 +264,14 @@
       "boundary_voxels": 446,
       "edge_width_A": 4.744394618834081,
       "max_on_box_faces": 0.0,
-      "density_outside": 0.4255492270138324
+      "density_outside": 0.4255492270138324,
+      "spread_shell_99": 11
      },
      "flags": [
       "mask/coverage",
       "mask/dip_untestable",
-      "mask/inflation"
+      "mask/inflation",
+      "mask/leak_beyond_band"
      ],
      "fsc_masked": [
       0.9999933971232551,
@@ -399,12 +403,14 @@
       "boundary_voxels": 1182,
       "edge_width_A": 4.38917089678511,
       "max_on_box_faces": 0.0,
-      "density_outside": 0.0014249073810202336
+      "density_outside": 0.0014249073810202336,
+      "spread_shell_99": 9
      },
      "flags": [
       "fsc/claimed",
       "mask/dip_untestable",
-      "mask/inflation"
+      "mask/inflation",
+      "mask/leak_beyond_band"
      ],
      "fsc_masked": [
       0.9999931380329053,
@@ -536,11 +542,13 @@
       "boundary_voxels": 2262,
       "edge_width_A": 4.489832007073386,
       "max_on_box_faces": 0.0,
-      "density_outside": 0.0
+      "density_outside": 0.0,
+      "spread_shell_99": 8
      },
      "flags": [
       "fsc/claimed",
-      "mask/inflation"
+      "mask/inflation",
+      "mask/leak_beyond_band"
      ],
      "fsc_masked": [
       0.9999711837046805,
@@ -696,12 +704,14 @@
       "boundary_voxels": 446,
       "edge_width_A": 4.8475336322869955,
       "max_on_box_faces": 0.0,
-      "density_outside": 0.4432410750100281
+      "density_outside": 0.4432410750100281,
+      "spread_shell_99": 11
      },
      "flags": [
       "mask/coverage",
       "mask/dip_untestable",
-      "mask/inflation"
+      "mask/inflation",
+      "mask/leak_beyond_band"
      ],
      "fsc_masked": [
       0.9999934624052769,
@@ -833,12 +843,14 @@
       "boundary_voxels": 1179,
       "edge_width_A": 4.500424088210348,
       "max_on_box_faces": 0.0,
-      "density_outside": 0.0019931662870159455
+      "density_outside": 0.0019931662870159455,
+      "spread_shell_99": 9
      },
      "flags": [
       "fsc/claimed",
       "mask/dip_untestable",
-      "mask/inflation"
+      "mask/inflation",
+      "mask/leak_beyond_band"
      ],
      "fsc_masked": [
       0.9999932978819484,
@@ -970,11 +982,13 @@
       "boundary_voxels": 2244,
       "edge_width_A": 4.452762923351159,
       "max_on_box_faces": 0.0,
-      "density_outside": 0.0
+      "density_outside": 0.0,
+      "spread_shell_99": 8
      },
      "flags": [
       "fsc/claimed",
-      "mask/inflation"
+      "mask/inflation",
+      "mask/leak_beyond_band"
      ],
      "fsc_masked": [
       0.9999716992749184,

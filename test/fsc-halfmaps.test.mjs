@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { beyondShell, fft3d, fscPacked, halfmapFsc, hash32, headerProblem, ifft3d, inShells, makeFft, maskSearch, randomizePacked, readHeader, readMapInto } from "../js/fsccompute.js";
-import { bandLimitShell, countPeaks, dipBand, dipDetailsText, halfmapFindings, maskSearchRows, shapeMetrics } from "../js/fsc.js";
+import { beyondShell, boxCenter, fft3d, maskSpreadShell, sphericalMask, fscPacked, halfmapFsc, hash32, headerProblem, ifft3d, inShells, makeFft, maskSearch, randomizePacked, readHeader, readMapInto } from "../js/fsccompute.js";
+import { bandLimitShell, countPeaks, dipBand, dipDetailsText, halfmapFindings, leakageWarnings, maskSearchRows, shapeMetrics } from "../js/fsc.js";
 
 const dir = new URL("./fixtures/", import.meta.url);
 const file = (n) => new File([readFileSync(new URL(n, dir))], n);
@@ -122,6 +122,7 @@ for (const [name, exp] of SETS) {
         assert.equal(row.dip_relion_curve, x.dip_relion_curve, `${w} dip (RELION curve)`);
         assert.equal(row.dip_testable, x.dip_testable, `${w} dip testable`);
         for (const k of ["fraction_inside", "soft_voxels", "boundary_voxels", "max_on_box_faces"]) near(row.mask[k], x.mask[k], `${w} mask ${k}`, 1e-9);
+        assert.equal(row.mask.spread_shell_99, x.mask.spread_shell_99, `${w} mask spread`);
         assert.deepEqual(row.flags, x.flags, w);
       });
     }
@@ -249,4 +250,24 @@ test("deposition Details text: band-limited curve reaches the band limit (as the
   assert.ok(t.includes("between 6.7 and 5.0 Å") && t.includes("stays above 0.143 up to the band limit (2.5 Å)"), t);
   assert.ok(t.includes("[say what causes the dip"));
   assert.equal(dipDetailsText(freq, fsc, null), null);
+});
+
+test("mask spread: same shells as the CLI on the peer's 32-box, 7.16 Å spheres", () => {
+  const N = 32, sp = [7.16, 7.16, 7.16], m = new Float32Array(N ** 3), re = new Float32Array(N ** 3), im = new Float32Array(N ** 3);
+  for (const [R, W, want] of [[43, 0, null], [60, 4, 15], [100, 12, 7]]) {
+    sphericalMask(m, N, N, N, sp, R, W, boxCenter(N, N, N));
+    assert.equal(maskSpreadShell(m, re, im, N, N, N, sp), want, `R${R} W${W}`);
+  }
+});
+
+test("leakage warnings: spread reaching the band, and masked FSC past the band limit", () => {
+  const freq = Array.from({ length: 16 }, (_, k) => (k + 1) / 229.12), flat = (v) => freq.map(() => v);
+  const by = (w) => Object.fromEntries(w.map((x) => [x.check, x]));
+  let w = by(leakageWarnings({ spread_shell_99: null }, freq, flat(0.9), flat(0.5), 14, 16));
+  assert.ok(w["mask/spread"].message.includes("past Nyquist") && w["mask/spread"].message.includes("band limit (shell 14)"));
+  assert.ok(Math.abs(w["mask/leak_beyond_band"].leak - 0.9) < 1e-12 && Math.abs(w["mask/leak_beyond_band"].cleak - 0.5) < 1e-12);
+  w = by(leakageWarnings({ spread_shell_99: 7 }, freq, flat(0.1), flat(0.1), 14, 16));
+  assert.deepEqual(Object.keys(w), []);
+  w = by(leakageWarnings({ spread_shell_99: 16 }, freq, flat(0.9), flat(0.9), null, 16));
+  assert.deepEqual(Object.keys(w), ["mask/spread"]);   // unfiltered: no leak check, spread against Nyquist
 });

@@ -5,7 +5,7 @@
 // Memory: both half maps are packed into ONE complex volume (half1 real, half2 imaginary), so
 // one 3D FFT gives both transforms: F1(k) = (Z(k) + conj Z(-k)) / 2, F2(k) = (Z(k) - conj Z(-k)) / 2i.
 // That is 8 bytes per voxel, plus one map's raw data (≤ 4 bytes per voxel) while reading.
-import { bandLimitShell, dipBand } from "./fsc.js?v=6fa3720f4a";
+import { bandLimitShell, dipBand } from "./fsc.js?v=e57cfe84b5";
 
 export const BYTES_PER_VOXEL = 12;
 
@@ -286,6 +286,38 @@ export function ifft3d(re, im, nx, ny, nz, onProgress) {
   for (let k = 0; k < re.length; k++) { re[k] *= s; im[k] = -im[k] * s; }
 }
 
+export const MASK_SPREAD_FRACTION = 0.99;
+
+/**
+ * Fourier shell within which MASK_SPREAD_FRACTION of the mask's |FT|² lies, DC included; null if that
+ * lies beyond Nyquist (same as emdb_predep.fsc.mask_spread_shell: rfft half-space, unweighted).
+ * Uses re/im as work space (overwritten).
+ */
+export function maskSpreadShell(m, re, im, nx, ny, nz, spacing, onProgress) {
+  re.set(m); im.fill(0);
+  fft3d(re, im, nx, ny, nz, onProgress);
+  const [sx, sy, sz] = spacing;
+  const dk = 1 / Math.min(nz * sz, ny * sy, nx * sx), nshell = Math.floor(1 / (2 * Math.max(sx, sy, sz)) / dk);
+  const p = new Float64Array(nshell + 2), hx = Math.floor(nx / 2);
+  const vz = 1 / (nz * sz), vy = 1 / (ny * sy), vx = 1 / (nx * sx);
+  let tot = 0;
+  for (let z = 0; z < nz; z++) {
+    const kz = freqIndex(z, nz) * vz;
+    for (let y = 0; y < ny; y++) {
+      const ky = freqIndex(y, ny) * vy, row = (z * ny + y) * nx;
+      for (let x = 0; x <= hx; x++) {
+        const kx = x * vx, sh = Math.min(nshell + 1, Math.floor(Math.sqrt(kz * kz + ky * ky + kx * kx) / dk + 0.5));
+        const v = re[row + x] * re[row + x] + im[row + x] * im[row + x];
+        p[sh] += v; tot += v;
+      }
+    }
+  }
+  if (!(tot > 0)) return null;
+  let cum = 0;
+  for (let s = 0; s <= nshell; s++) { cum += p[s]; if (cum / tot >= MASK_SPREAD_FRACTION) return s; }
+  return null;
+}
+
 /** Facts about a mask (same as emdb_predep.fsc.mask_metrics). h1, h2 are the raw half maps. */
 export function maskMetrics(m, h1, h2, nx, ny, nz, voxel) {
   const n = nx * ny * nz;
@@ -380,11 +412,13 @@ export async function halfmapFsc({ half1, half2, mask, draws = DIP_NULL_DRAWS },
     stage(`reading ${half2.name}${what}`, 0.05);
     if (await readMapInto(half2, h2, im, mul)) throw new Error(`${half2.name} contains NaN values`);
   };
+  // the mask's own spread in Fourier space (re/im are free until the half maps are read)
+  const spread = m ? maskSpreadShell(m, re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (mask)", 0.05 * f)) : null;
   // 1. unmasked
   await readBoth(null, "");
   result.meanRel = [meanRel(re), meanRel(im)];
   result.box = Math.min(nx, ny, nz);
-  if (m) { stage("checking the mask", 0.08); result.mask = maskMetrics(m, re, im, nx, ny, nz, Math.max(...spacing)); }
+  if (m) { stage("checking the mask", 0.08); result.mask = { ...maskMetrics(m, re, im, nx, ny, nz, Math.max(...spacing)), spread_shell_99: spread }; }
   const u = fscPacked(re, im, nx, ny, nz, spacing, (f) => stage("Fourier transform (unmasked)", 0.1 + 0.9 * f));
   result.freq = u.freq;
   result.curves.unmasked = u.fsc;
@@ -528,6 +562,7 @@ export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
   for (const radius of radii) {
     step++;
     sphericalMask(m, nx, ny, nz, spacing, radius, edge, center);
+    const spread = maskSpreadShell(m, wr, wi, nx, ny, nz, spacing);
     const curves = { masked: pass(a, b, `radius ${radius} Å: masked FSC`, 0, 0.2) };
     if (ra) curves.random = pass(ra, rb, `radius ${radius} Å: phase-randomised masked FSC`, 0.2, 0.4);
     if (dip) {
@@ -540,7 +575,7 @@ export async function maskSearch({ half1, half2 }, opts = {}, post = () => {}) {
       }
       curves.dipNull = sum.map((v) => v / draws);
     }
-    rows.push({ radius, curves, mask: maskMetrics(m, a, b, nx, ny, nz, Math.max(...spacing)) });
+    rows.push({ radius, curves, mask: { ...maskMetrics(m, a, b, nx, ny, nz, Math.max(...spacing)), spread_shell_99: spread } });
   }
   return { nx, ny, nz, spacing, freq: u.freq, power: u.power, edge, center, randShell, band, dip, draws: dip ? draws : null,
     meanRel: mr, box: Math.min(nx, ny, nz), curves: { unmasked: u.fsc }, rows };

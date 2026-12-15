@@ -1,7 +1,7 @@
 // "Compute FSC here" panel under the half-map field. The half maps are read from disk by a
 // background worker (js/fscworker.js) in this browser; nothing is uploaded.
-import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=6fa3720f4a";
-import { DETAILS_INTRO, ZERO_MEAN_REL, stopgapBandShell, zeroMeanWarning, describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=6fa3720f4a";
+import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=e57cfe84b5";
+import { DETAILS_INTRO, ZERO_MEAN_REL, stopgapBandShell, zeroMeanWarning, describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=e57cfe84b5";
 
 export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels: fine, but takes a while
 export const MAX_BYTES = 0.9e9;        // ~420^3 unmasked, ~380^3 with a mask: beyond this browsers tend to run out of memory
@@ -38,10 +38,14 @@ function plot(saved, curves, claimed, extra = []) {
   }
   for (const v of [0, 0.5, 1]) ticks.push(`<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`);
   const hb = saved.freq.map((_, k) => halfBit(k + 1));
+  // past the band limit of filtered half maps a masked FSC can only be mask leakage: masked curves stop at the band
+  const band = saved.band && saved.band < saved.freq.length ? saved.band : null;
+  const cut = (vals) => (band ? vals.slice(0, band) : vals);
+  const beyond = band ? `<rect class="beyond-band" x="${x(saved.freq[band - 1])}" y="${T}" width="${W - R - x(saved.freq[band - 1])}" height="${H - T - B}"><title>Past the band limit: the half maps carry no signal here, so masked curves are not drawn (any masked FSC here is mask leakage)</title></rect>` : "";
   const claim = claimed && 1 / claimed <= fmax ? `<line class="claim" x1="${x(1 / claimed)}" x2="${x(1 / claimed)}" y1="${T}" y2="${H - B}"/>` : "";
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="FSC curves" class="fsc-plot">${ticks.join("")}
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="FSC curves" class="fsc-plot">${beyond}${ticks.join("")}
     <line class="t143" x1="${L}" x2="${W - R}" y1="${y(0.143)}" y2="${y(0.143)}"/>${line(hb, "halfbit")}${claim}
-    ${line(curves.unmasked, "unmasked")}${curves.random ? line(curves.random, "random") : ""}${curves.masked ? line(curves.masked, "masked") : ""}${curves.corrected ? line(curves.corrected, "corrected") : ""}${curves.tested && saved.dip ? line(curves.tested, "tested") : ""}${extra.map((e) => line(e.vals, e.cls, e.style, e.title)).join("")}
+    ${line(curves.unmasked, "unmasked")}${curves.random ? line(cut(curves.random), "random") : ""}${curves.masked ? line(cut(curves.masked), "masked") : ""}${curves.corrected ? line(cut(curves.corrected), "corrected") : ""}${curves.tested && saved.dip ? line(cut(curves.tested), "tested") : ""}${extra.map((e) => line(cut(e.vals), e.cls, e.style, e.title)).join("")}
     <text x="${(W + L) / 2}" y="${H - 3}" text-anchor="middle">resolution (Å)</text></svg>`;
 }
 
@@ -113,7 +117,8 @@ export function renderFscPanel(ctx) {
         h("span", { class: "key unmasked" }, "unmasked"), " ",
         h("span", { class: "key halfbit" }, "½-bit"), " ", h("span", { class: "key t143" }, "0.143"), claimed ? [" ", h("span", { class: "key claim" }, `claimed ${claimed} Å`)] : null,
         ` · from ${saved.files.join(" + ")}${saved.maskName ? ` with mask ${saved.maskName}` : ""}, ${new Date(saved.when).toLocaleString()}.`,
-        " Curve-shape checks use the unmasked curve, as EMDB's Validation Analysis does."));
+        " Curve-shape checks use the unmasked curve, as EMDB's Validation Analysis does.",
+        r.curves.masked && saved.band && saved.band < saved.freq.length ? " Masked curves stop at the band limit (shaded): past it the half maps carry no signal, so any masked FSC there is mask leakage." : ""));
   }
   const search = state.headers[SEARCH];
   if (search) box.append(searchResults(ctx, search, claimed));
@@ -208,7 +213,7 @@ function pairProblem([a, b], state) {
 
 function start(ctx, [half1, half2], mask, search = null) {
   const { state } = ctx;
-  const worker = new Worker(new URL("./fscworker.js?v=6fa3720f4a", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./fscworker.js?v=e57cfe84b5", import.meta.url), { type: "module" });
   run = { worker, stage: "starting", value: 0 };
   const notes = [];
   worker.onmessage = ({ data: m }) => {
