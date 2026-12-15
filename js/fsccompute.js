@@ -5,7 +5,7 @@
 // Memory: both half maps are packed into ONE complex volume (half1 real, half2 imaginary), so
 // one 3D FFT gives both transforms: F1(k) = (Z(k) + conj Z(-k)) / 2, F2(k) = (Z(k) - conj Z(-k)) / 2i.
 // That is 8 bytes per voxel, plus one map's raw data (≤ 4 bytes per voxel) while reading.
-import { bandLimitShell, dipBand } from "./fsc.js?v=e57cfe84b5";
+import { bandLimitShell, dipBand } from "./fsc.js?v=64427954c4";
 
 export const BYTES_PER_VOXEL = 12;
 
@@ -290,7 +290,9 @@ export const MASK_SPREAD_FRACTION = 0.99;
 
 /**
  * Fourier shell within which MASK_SPREAD_FRACTION of the mask's |FT|² lies, DC included; null if that
- * lies beyond Nyquist (same as emdb_predep.fsc.mask_spread_shell: rfft half-space, unweighted).
+ * lies beyond Nyquist (same as emdb_predep.fsc.mask_spread_shell). Sums the rfft half-space with
+ * weight 2 for 0 < kx < nx/2 (a conjugate pair each; kx = 0 and an even-nx Nyquist plane count once),
+ * which equals the full-space sum.
  * Uses re/im as work space (overwritten).
  */
 export function maskSpreadShell(m, re, im, nx, ny, nz, spacing, onProgress) {
@@ -307,7 +309,8 @@ export function maskSpreadShell(m, re, im, nx, ny, nz, spacing, onProgress) {
       const ky = freqIndex(y, ny) * vy, row = (z * ny + y) * nx;
       for (let x = 0; x <= hx; x++) {
         const kx = x * vx, sh = Math.min(nshell + 1, Math.floor(Math.sqrt(kz * kz + ky * ky + kx * kx) / dk + 0.5));
-        const v = re[row + x] * re[row + x] + im[row + x] * im[row + x];
+        const wgt = x === 0 || 2 * x === nx ? 1 : 2;
+        const v = wgt * (re[row + x] * re[row + x] + im[row + x] * im[row + x]);
         p[sh] += v; tot += v;
       }
     }

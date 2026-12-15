@@ -254,7 +254,7 @@ test("deposition Details text: band-limited curve reaches the band limit (as the
 
 test("mask spread: same shells as the CLI on the peer's 32-box, 7.16 Å spheres", () => {
   const N = 32, sp = [7.16, 7.16, 7.16], m = new Float32Array(N ** 3), re = new Float32Array(N ** 3), im = new Float32Array(N ** 3);
-  for (const [R, W, want] of [[43, 0, null], [60, 4, 15], [100, 12, 7]]) {
+  for (const [R, W, want] of [[43, 0, null], [43, 9, 14], [72, 6, 14], [100, 3, 16], [86, 12, 9], [60, 4, 16], [100, 12, 9]]) {
     sphericalMask(m, N, N, N, sp, R, W, boxCenter(N, N, N));
     assert.equal(maskSpreadShell(m, re, im, N, N, N, sp), want, `R${R} W${W}`);
   }

@@ -191,7 +191,7 @@
   "edge_width_A": 7.494672754946728,
   "max_on_box_faces": 0.0,
   "density_outside": 0.0,
-  "spread_shell_99": 6
+  "spread_shell_99": 7
  },
  "draws": 10,
  "meanRel": [
@@ -265,7 +265,7 @@
       "edge_width_A": 4.744394618834081,
       "max_on_box_faces": 0.0,
       "density_outside": 0.4255492270138324,
-      "spread_shell_99": 11
+      "spread_shell_99": 12
      },
      "flags": [
       "mask/coverage",
@@ -404,7 +404,7 @@
       "edge_width_A": 4.38917089678511,
       "max_on_box_faces": 0.0,
       "density_outside": 0.0014249073810202336,
-      "spread_shell_99": 9
+      "spread_shell_99": 11
      },
      "flags": [
       "fsc/claimed",
@@ -543,7 +543,7 @@
       "edge_width_A": 4.489832007073386,
       "max_on_box_faces": 0.0,
       "density_outside": 0.0,
-      "spread_shell_99": 8
+      "spread_shell_99": 9
      },
      "flags": [
       "fsc/claimed",
@@ -705,7 +705,7 @@
       "edge_width_A": 4.8475336322869955,
       "max_on_box_faces": 0.0,
       "density_outside": 0.4432410750100281,
-      "spread_shell_99": 11
+      "spread_shell_99": 12
      },
      "flags": [
       "mask/coverage",
@@ -844,7 +844,7 @@
       "edge_width_A": 4.500424088210348,
       "max_on_box_faces": 0.0,
       "density_outside": 0.0019931662870159455,
-      "spread_shell_99": 9
+      "spread_shell_99": 11
      },
      "flags": [
       "fsc/claimed",
@@ -983,7 +983,7 @@
       "edge_width_A": 4.452762923351159,
       "max_on_box_faces": 0.0,
       "density_outside": 0.0,
-      "spread_shell_99": 8
+      "spread_shell_99": 9
      },
      "flags": [
       "fsc/claimed",

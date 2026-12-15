@@ -354,7 +354,7 @@
       "edge_width_A": 3.3206713236418346,
       "max_on_box_faces": 0.9567728042602539,
       "density_outside": null,
-      "spread_shell_99": 4
+      "spread_shell_99": 5
      },
      "flags": [
       "fsc/nyquist",
