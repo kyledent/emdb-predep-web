@@ -219,6 +219,33 @@ function curveWarnings(F, s, claimed, nyq, label, tolerance, band) {
  * Returns {summary, label, nyquist, band, findings, curves} with curves.corrected (RELION) and
  * curves.tested (headline: corrected, dip shells tested) when a mask was used.
  */
+export const DETAILS_CAUSE = "[say what causes the dip, e.g. lattice or filament spacing, a filter, a mask]";
+export const DETAILS_OUTSIDE = "[say what, e.g. solvent, a detergent micelle, neighbouring particles]";
+
+/**
+ * Draft text for the deposition's 3D reconstruction Details (_em_3d_reconstruction.details) when the
+ * unmasked FSC dips below 0.143 and recovers (same as the CLI's dip_details_text, with Å for A).
+ * masked: null (no mask, or untestable) or { tested, dip, res_0143 }.
+ */
+export function dipDetailsText(freq, ufsc, dip, band = null, masked = null, draws = 10) {
+  if (!dip) return null;
+  const end = band || ufsc.length, f = freq.slice(0, end), u = ufsc.slice(0, end);
+  const [lo, hi] = dip;
+  const lim = band ? `the band limit (${(1 / f[end - 1]).toFixed(1)} Å)` : `Nyquist (${(1 / f[end - 1]).toFixed(1)} Å)`;
+  const reach = (c) => { const r = lastCrossing(f, c); return r != null ? `crosses 0.143 for the last time at ${r.toFixed(1)} Å` : `stays above 0.143 up to ${lim}`; };
+  const first = crossing(f, u, () => 0.143);
+  const txt = `The unmasked half-map FSC (as in the EMDB validation report) falls below 0.143 between ${(1 / f[lo - 1]).toFixed(1)} and ${(1 / f[hi - 1]).toFixed(1)} Å, then recovers and ${reach(u)}. `;
+  const understates = `a resolution read from its first 0.143 crossing (${first.toFixed(1)} Å) understates the information in the map`;
+  const how = `randomising the phases of only those shells and comparing within the mask (averaged over ${draws} random draws)`;
+  if (!masked) return txt + `${DETAILS_CAUSE}. The FSC beyond the dip is real, so ${understates}.`;
+  const tested = masked.tested.slice(0, end);
+  if (masked.dip) return txt + `${DETAILS_CAUSE}. The dip was tested by ${how}; it persists, so it is a property of the data, not of the mask. The FSC beyond the dip is real nonetheless: the masked, phase-randomisation corrected FSC ${reach(tested)}, so ${understates}.`;
+  const r = masked.res_0143, at = r != null ? `crosses 0.143 at ${r.toFixed(1)} Å` : `stays above 0.143 up to ${lim}`;
+  return txt + `Within the mask the dip is absent: after ${how} the FSC stays above 0.143 through those shells, and the masked, phase-randomisation corrected FSC ${at}. The dip in the unmasked FSC therefore comes from density outside the mask ${DETAILS_OUTSIDE} and does not reflect the information in the masked map.`;
+}
+
+export const DETAILS_INTRO = "Suggested text for the deposition's 3D reconstruction Details field (_em_3d_reconstruction.details), so readers of the validation report know the FSC dip does not limit the map. Edit it, and fill in the cause, before use: ";
+
 export function halfmapFindings(res, claimed, tolerance = 0.1) {
   const band = res.band ?? null, n = band || res.freq.length;
   const F = res.freq.slice(0, n), shell = F.map((_, k) => k + 1);
@@ -281,6 +308,9 @@ export function halfmapFindings(res, claimed, tolerance = 0.1) {
   const u143 = fscSummary(F, uc, shell)?.res_0143 ?? null;
   out.push(...shapeWarnings(shapeMetrics(uc), u143 == null, !!band));
   if (claimed && claimed < nyq) out.push({ level: "warning", check: "fsc/claimed_nyquist", message: `Claimed resolution ${claimed.toFixed(2)} Å is finer than Nyquist ${nyq.toFixed(2)} Å.` });
+  const mk = curves.masked && s.dip_testable ? { tested: curves.tested, dip: s.dip, res_0143: s.res_0143 } : null;
+  const details = dipDetailsText(res.freq, curves.unmasked, res.dip, band, mk, res.draws ?? 10);
+  if (details) out.push({ level: "info", check: "deposit/details_text", message: DETAILS_INTRO + details, text: details });
   return { summary: s, label, nyquist: nyq, band, curves, findings: out };
 }
 

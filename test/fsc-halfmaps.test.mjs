@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { beyondShell, fft3d, fscPacked, halfmapFsc, hash32, headerProblem, ifft3d, inShells, makeFft, maskSearch, randomizePacked, readHeader, readMapInto } from "../js/fsccompute.js";
-import { bandLimitShell, countPeaks, dipBand, halfmapFindings, maskSearchRows, shapeMetrics } from "../js/fsc.js";
+import { bandLimitShell, countPeaks, dipBand, dipDetailsText, halfmapFindings, maskSearchRows, shapeMetrics } from "../js/fsc.js";
 
 const dir = new URL("./fixtures/", import.meta.url);
 const file = (n) => new File([readFileSync(new URL(n, dir))], n);
@@ -92,6 +92,8 @@ for (const [name, exp] of SETS) {
     for (const [k, v] of Object.entries(exp.summary)) near(r.summary[k], v, k, RES_TOL);
     near(r.summary.res_0143_masked_uncorrected, exp.res_0143_masked_uncorrected, "uncorrected 0.143", RES_TOL);
     assert.deepEqual(r.findings.map((f) => f.check).sort(), exp.checks);
+    const d = r.findings.find((f) => f.check === "deposit/details_text");
+    assert.equal(d ? d.text.replaceAll("Å", "A") : null, exp.detailsText);   // same draft Details text as the CLI
   });
 
   test(`${name}: spherical mask radius search equals the CLI's (box and density centre)`, async () => {
@@ -239,4 +241,12 @@ test("dip-tested curve is clipped at -1", () => {
   const r = halfmapFindings(res, null);
   assert.equal(r.curves.tested[1], -1);
   assert.ok(Math.abs(r.curves.tested[2] - -0.4) < 1e-12);
+});
+
+test("deposition Details text: band-limited curve reaches the band limit (as the CLI)", () => {
+  const freq = Array.from({ length: 10 }, (_, k) => (k + 1) / 20), fsc = [0.99, 0.9, 0.05, 0.1, 0.8, 0.7, 0.6, 0.5, 0, 0];
+  const t = dipDetailsText(freq, fsc, [3, 4], 8);
+  assert.ok(t.includes("between 6.7 and 5.0 Å") && t.includes("stays above 0.143 up to the band limit (2.5 Å)"), t);
+  assert.ok(t.includes("[say what causes the dip"));
+  assert.equal(dipDetailsText(freq, fsc, null), null);
 });

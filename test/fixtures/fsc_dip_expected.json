@@ -205,11 +205,13 @@
  },
  "res_0143_masked_uncorrected": 11.65844753972378,
  "checks": [
+  "deposit/details_text",
   "fsc/band_limited",
   "fsc/claimed",
   "mask/dip_untestable",
   "mask/inflation"
  ],
+ "detailsText": "The unmasked half-map FSC (as in the EMDB validation report) falls below 0.143 between 20.0 and 10.0 A, then recovers and stays above 0.143 up to the band limit (5.7 A). [say what causes the dip, e.g. lattice or filament spacing, a filter, a mask]. The FSC beyond the dip is real, so a resolution read from its first 0.143 crossing (20.5 A) understates the information in the map.",
  "search_opts": {
   "radii": [
    12,

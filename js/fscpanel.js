@@ -1,7 +1,7 @@
 // "Compute FSC here" panel under the half-map field. The half maps are read from disk by a
 // background worker (js/fscworker.js) in this browser; nothing is uploaded.
-import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=6af7793c88";
-import { ZERO_MEAN_REL, stopgapBandShell, zeroMeanWarning, describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=6af7793c88";
+import { BYTES_PER_VOXEL, DIP_NULL_DRAWS, MASK_BYTES_PER_VOXEL, SEARCH_BYTES_PER_VOXEL } from "./fsccompute.js?v=6fa3720f4a";
+import { DETAILS_INTRO, ZERO_MEAN_REL, stopgapBandShell, zeroMeanWarning, describeFsc, halfBit, halfmapFindings, maskSearchRows } from "./fsc.js?v=6fa3720f4a";
 
 export const WARN_VOXELS = 300 ** 3;   // ~27 M voxels: fine, but takes a while
 export const MAX_BYTES = 0.9e9;        // ~420^3 unmasked, ~380^3 with a mask: beyond this browsers tend to run out of memory
@@ -101,7 +101,10 @@ export function renderFscPanel(ctx) {
           : `Before the correction the masked FSC reached 0.143 at ${r.summary.res_0143_masked_uncorrected.toFixed(2)} Å`,
         saved.randShell ? `; phases randomised from ${(1 / saved.freq[saved.randShell - 1]).toFixed(1)} Å, where the unmasked FSC drops below 0.8 (as RELION).` : " (the unmasked FSC never drops below 0.8, so nothing was randomised).",
         saved.mask ? ` Mask: ${(100 * saved.mask.fraction_inside).toFixed(0)}% of the box inside, ${saved.mask.boundary_voxels && !saved.mask.soft_voxels ? "hard edge (binary)" : `edge about ${saved.mask.edge_width_A == null ? "–" : saved.mask.edge_width_A.toFixed(1)} Å wide`}.` : "") : null,
-      h("div", { class: "fsc-findings" }, r.findings.length ? r.findings.map((f) => h("div", { class: `msg ${f.level}` }, f.message))
+      h("div", { class: "fsc-findings" }, r.findings.length ? r.findings.map((f) => f.check === "deposit/details_text"
+          ? h("div", { class: "msg info" }, DETAILS_INTRO.replace(/: $/, ":"),
+            h("textarea", { class: "details-text", readonly: "", rows: "5", onfocus: (e) => e.target.select() }, f.text))
+          : h("div", { class: `msg ${f.level}` }, f.message))
         : h("div", { class: "msg info" }, "No problems found in the curve.")),
       h("div", { html: plot(saved, r.curves, claimed) }),
       h("div", { class: "msg info" }, ...(r.curves.corrected ? [h("span", { class: "key corrected" }, "masked, corrected (RELION)"), " ",
@@ -205,7 +208,7 @@ function pairProblem([a, b], state) {
 
 function start(ctx, [half1, half2], mask, search = null) {
   const { state } = ctx;
-  const worker = new Worker(new URL("./fscworker.js?v=6af7793c88", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./fscworker.js?v=6fa3720f4a", import.meta.url), { type: "module" });
   run = { worker, stage: "starting", value: 0 };
   const notes = [];
   worker.onmessage = ({ data: m }) => {

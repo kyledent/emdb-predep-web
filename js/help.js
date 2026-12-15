@@ -91,6 +91,7 @@ export function helpContent(h) {
       "If the unmasked FSC dips below 0.143 early and recovers, a mask can make the dip vanish by leaking signal in from stronger shells; for each mask the ",
       "form therefore also randomises only the dip shells (averaging 10 independent draws by default; fewer is quicker but noisier on small boxes) and subtracts what still correlates there. ",
       "It warns when the dip was only hidden, and calls the dip untestable when the mask is so tight that those shells still correlate after randomising them. ",
+      "When the FSC dips, the form also drafts text for the deposition's 3D reconstruction Details field (public in the entry), since the validation report's FSC cannot be annotated: fill in the cause and edit it before pasting. ",
       "Deposit unfiltered, unmasked half maps; EMDB's Validation Analysis reports the first unmasked crossing. ",
       "STOPGAP always low-pass filters its half maps (at box/2 − 4 Fourier pixels) and removes their mean; the form says so when the maps match. ",
       "Zero-mean halves whose leftover means have opposite signs make RELION's postprocess, run without a mask, write an all-zero map and report 999 Å: ",

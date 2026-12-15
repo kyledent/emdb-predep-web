@@ -82,6 +82,7 @@ nav a:hover { background: var(--chip); }
 .taxinfo { font-size: 12px; color: var(--muted); }
 .taxinfo a { color: var(--accent); }
 .msg.info { color: var(--muted); }
+.details-text { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--bg); }
 table.sw { width: 100%; border-collapse: collapse; }
 table.sw td, table.sw th { padding: 4px; text-align: left; font-weight: normal; color: var(--muted); }
 table.sw input, table.sw select { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; background: var(--bg); }

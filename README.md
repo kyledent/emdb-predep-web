@@ -32,7 +32,9 @@ organisms (see below).
   from the shell power (crossings stop at the filter edge), and an early dip in
   the unmasked FSC is tested for each mask by randomising only the dip shells
   (10 draws averaged, adjustable), so a mask cannot hide a real dip; masks too
-  tight for that test are reported as such. Zero-mean half maps (DC removed)
+  tight for that test are reported as such. When the FSC dips, it drafts text
+  for the deposition's 3D reconstruction Details field, ready to edit and
+  paste. Zero-mean half maps (DC removed)
   are flagged, with the RELION postprocess 999 Å trap when the leftovers have
   opposite signs, and STOPGAP's fixed output filter is named when it matches.
   A spherical mask radius search (same as `emdb-predep fsc-mask-search`) gives

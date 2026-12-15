@@ -100,6 +100,7 @@
   "fsc/nyquist",
   "mask/hard"
  ],
+ "detailsText": null,
  "search_opts": {
   "radii": [
    4,
